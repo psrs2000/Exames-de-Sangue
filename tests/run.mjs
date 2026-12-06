@@ -407,6 +407,37 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 5a. cabeçalho do laudo: sexo e idade ----------
+     Quatro laboratórios, quatro jeitos de escrever a mesma coisa. Sexo e idade
+     escolhem a faixa de referência, e o formulário tem padrão (feminino, 40):
+     não ler vira resultado errado em silêncio. A última entrada é a armadilha
+     que importa — uma NOTA do laudo que fala em "sexo feminino" e não pode
+     definir o paciente. */
+  console.log('\n\x1b[1mCabeçalho: sexo e idade em formatos de laboratórios diferentes\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const casos = [
+      ['rótulo colado',        ['Sexo: Masculino'],                                    '2024-01-10', {sexo:'M'}],
+      ['Idade/Sexo',           ['Código : 1190 Idade/Sexo : 40 anos / Feminino'],      '2024-12-04', {sexo:'F', idade:40}],
+      ['Nascimento/Sexo com letra', ['Nascimento/Sexo: 02/04/1984 / F'],               '2013-11-13', {sexo:'F', idade:29}],
+      ['Nascime/Sexo por extenso',  ['Nascime/Sexo: 02/07/1984 / Feminino'],           '2016-08-26', {sexo:'F', idade:32}],
+      ['ano de nascimento com 2 dígitos', ['Data Nasc.: 02/04/84 Sexo: Feminino'],     '2015-01-15', {sexo:'F', idade:30}],
+      ['só idade, sem sexo',   ['Categoria : SO SAUDE 1254111 Idade : 27 anos'],       '2011-10-04', {idade:27}],
+      ['nota do laudo não é perfil',
+       ['Os resultados dos itens do hemograma variam de acordo com sexo,',
+        'idades inferiores a 21 anos para o sexo feminino.'],                          '2020-12-18', {}]
+    ];
+    const obtido = await p.evaluate(cs => cs.map(([,linhas,data]) =>
+      window.EXAMES.extrairPerfil(linhas.map(raw => ({raw})), data)), casos);
+    casos.forEach(([titulo,,,esperado], i) => {
+      igual(obtido[i].sexo ?? null, esperado.sexo ?? null, `sexo — ${titulo}`);
+      if (esperado.idade != null) igual(obtido[i].idade, esperado.idade, `idade — ${titulo}`);
+      else if (titulo.includes('nota')) igual(obtido[i].idade ?? null, null, `idade — ${titulo}`);
+    });
+    await ctx.close();
+  }
+
   /* ---------- 5b. planilha para tabela dinâmica ---------- */
   console.log('\n\x1b[1mPlanilha (CSV longo, uma linha por medição)\x1b[0m');
   {

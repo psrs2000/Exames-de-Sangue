@@ -1911,7 +1911,8 @@ const el = (tag, attrs={}, html='') => {
 };
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-const state = {values:{}, labRefs:{}, shown:[], origem:{}, linhaFonte:{}, lines:null, historico:[]};
+const state = {values:{}, labRefs:{}, shown:[], origem:{}, linhaFonte:{}, lines:null, historico:[],
+               perfilDoLaudo:null};
 
 const MANUAL_DEFAULT = ['hemoglobina','hematocrito','vcm','leucocitos','plaquetas',
   'colesterol_total','hdl','ldl','triglicerideos','glicose','hba1c','creatinina','ureia',
@@ -1952,6 +1953,27 @@ function renderValues(){
   const box = $('#values');
   box.innerHTML = '';
   const ctx = readCtx();
+
+  /* O que o laudo não disse ficou valendo o padrão do formulário. Como sexo e
+     idade escolhem a faixa de referência, um padrão silencioso vira resultado
+     errado sem ninguém perceber — então ele é dito em voz alta. */
+  const pl = state.perfilDoLaudo;
+  if (pl && pl.conflito)
+    box.appendChild(el('div',{class:'alert warn', style:'margin-bottom:14px'},
+      `<b>🧍 Este laudo parece ser de outra pessoa.</b> ${escapeHtml(pl.conflito)}
+       Salvar no histórico vai misturar as duas séries. Se forem pessoas diferentes, use o app em
+       navegadores separados — cada um guarda o seu histórico.`));
+  if (pl && (!pl.sexo || !pl.idade)){
+    const faltou = [!pl.sexo && 'o sexo', !pl.idade && 'a idade'].filter(Boolean).join(' nem ');
+    const dependem = Object.keys(state.values)
+      .filter(id => byId[id] && byId[id].ref && !Array.isArray(byId[id].ref)).length;
+    box.appendChild(el('div',{class:'alert warn', style:'margin-bottom:14px'},
+      `<b>👤 Não encontrei ${faltou} no laudo.</b>
+       Estou usando <b>${$('#sex').value === 'M' ? 'masculino' : 'feminino'}, ${$('#age').value} anos</b>,
+       que é o padrão do formulário e não veio do seu exame.` +
+      (dependem ? ` Isso decide a faixa de referência de <b>${dependem} exame(s)</b> deste laudo.` : '') +
+      ` Confira e corrija abaixo antes de analisar.`));
+  }
 
   /* coerência interna: as contas do próprio laudo têm que fechar entre si */
   const numeros = {};
@@ -2316,7 +2338,7 @@ async function handleFile(file){
   }
   /* limpa a tela antes de ler: com o auto-retomar, um exame anterior pode estar à
      mostra, e valores velhos não podem sobrar se a leitura deste PDF falhar */
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {}; state.lines = null; state.shown = [];
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {}; state.lines = null; state.shown = []; state.perfilDoLaudo = null;
   $('#card-values').classList.add('hidden');
   $('#card-report').classList.add('hidden');
   setStatus('Lendo o PDF…<div class="bar"><i style="width:10%"></i></div>');
@@ -2327,6 +2349,9 @@ async function handleFile(file){
     const dataColeta = extrairDataColeta(lines);
     if (dataColeta) $('#coleta').value = dataColeta;
     const perfil = extrairPerfil(lines, dataColeta);
+    /* o que o laudo NÃO disse continua valendo o padrão do formulário, e é
+       justamente isso que precisa ficar visível: sexo e idade decidem faixas */
+    state.perfilDoLaudo = {...perfil, conflito: conflitoDePessoa(perfil, dataColeta)};
     if (perfil.sexo) $('#sex').value = perfil.sexo;
     if (perfil.idade) $('#age').value = perfil.idade;
     const ctx = readCtx();
@@ -2368,7 +2393,7 @@ function carregarDemo(){
   $('#sex').value = DEMO.sex; $('#age').value = DEMO.age; $('#peso').value = DEMO.peso;
   $('#altura').value = DEMO.altura; $('#cintura').value = DEMO.cintura;
   $('#pas').value = DEMO.pas; $('#pad').value = DEMO.pad; $('#jejum').value = DEMO.jejum;
-  state.values = {...DEMO.valores}; state.labRefs = {};
+  state.values = {...DEMO.valores}; state.labRefs = {}; state.perfilDoLaudo = null;
   state.origem = Object.fromEntries(Object.keys(DEMO.valores).map(k => [k,'manual']));
   setStatus('Exemplo fictício carregado — os valores não são de ninguém real.','info');
   showValuesCard(Object.keys(DEMO.valores));
@@ -2446,23 +2471,69 @@ function extrairPerfil(lines, dataColeta){
   for (const l of lines.slice(0, 40)){
     const t = norm(l.raw);
     if (!perfil.sexo){
-      const m = /\bsexo\s*:?\s*(masculino|feminino|m|f)\b/.exec(t);
+      /* "Sexo: Feminino" é o caso fácil. Os laboratórios também escrevem
+         "Idade/Sexo : 40 anos / Feminino" e "Nascimento/Sexo: 02/04/1984 / F",
+         onde o valor não encosta no rótulo.
+         Procurar a palavra solta na linha seria perigoso: os laudos trazem notas
+         como "idades inferiores a 21 anos para o sexo feminino", que definiriam
+         o paciente a partir de um texto explicativo. Por isso só vale quando
+         "sexo" aparece como RÓTULO DE CAMPO, seguido de ":" ou "/". */
+      /* o separador é obrigatório: com ":?" opcional, a frase "para o sexo
+         feminino" de uma nota do laudo definia o paciente */
+      const direto = /\bsexo\s*[:\-]\s*(masculino|feminino|m|f)\b/.exec(t);
+      const rot = /(?:^|[\s\/])sexo\s*[:\/]\s*([^\n]{0,40})/.exec(t);
+      const m = direto || (rot ? /\b(masculino|feminino|m|f)\b/.exec(rot[1]) : null);
       if (m) perfil.sexo = m[1][0] === 'm' ? 'M' : 'F';
     }
     if (!perfil.idade){
-      const m = /\((\d{1,3})\s*anos?\)/.exec(t) || /\bidade\s*:?\s*(\d{1,3})\s*anos?/.exec(t);
+      const m = /\((\d{1,3})\s*anos?\)/.exec(t)
+             || /\bidade\b[^0-9]{0,12}(\d{1,3})\s*anos?/.exec(t);
       if (m && +m[1] > 0 && +m[1] < 120) perfil.idade = +m[1];
     }
     if (!perfil.idade){
-      const m = /nascimento\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+      /* rótulos vistos: "Data Nascimento :", "Data Nasc.:", "Nascime/Sexo:".
+         O ano às vezes vem com dois dígitos ("02/04/84"). */
+      /* ano de QUATRO dígitos primeiro: com a alternância ao contrário,
+         "02/04/1984" casava só "19" e o nascimento virava 2019 */
+      const m = /\bnasc\w*\b[^0-9]{0,12}(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/.exec(t);
       if (m && dataColeta){
-        const nasc = new Date(Date.UTC(+m[3], +m[2]-1, +m[1])), col = new Date(dataColeta+'T00:00:00Z');
+        let ano = +m[3];
+        if (ano < 100) ano += ano > (new Date().getFullYear() % 100) ? 1900 : 2000;
+        const nasc = new Date(Date.UTC(ano, +m[2]-1, +m[1])), col = new Date(dataColeta+'T00:00:00Z');
         const anos = Math.floor((col - nasc)/(365.25*86400000));
         if (anos > 0 && anos < 120) perfil.idade = anos;
       }
     }
   }
   return perfil;
+}
+
+/* Com mais de uma pessoa usando o app, um laudo de outra pessoa entraria no
+   histórico como se fosse do dono dele — e a série passaria a misturar duas
+   fisiologias. Sexo divergente, ou uma idade que não cabe na linha do tempo,
+   denuncia a troca antes de ela ser gravada. */
+function conflitoDePessoa(perfil, dataColeta){
+  if (!state.historico.length || !dataColeta) return null;
+  if (perfil.sexo){
+    const sexos = new Set(state.historico.map(r => r.perfil && r.perfil.sexo).filter(Boolean));
+    if (sexos.size === 1 && !sexos.has(perfil.sexo)){
+      const q = x => x === 'M' ? 'masculino' : 'feminino';
+      return `O histórico guardado é de uma pessoa do sexo ${q([...sexos][0])}, e este laudo é do sexo ${q(perfil.sexo)}.`;
+    }
+  }
+  if (perfil.idade){
+    const refs = state.historico.filter(r => r.perfil && r.perfil.idade > 0 && r.data);
+    if (refs.length){
+      const r = refs[refs.length - 1];
+      const anos = (new Date(dataColeta + 'T00:00:00Z') - new Date(r.data + 'T00:00:00Z')) / (365.25*86400000);
+      const esperada = r.perfil.idade + anos;
+      /* 2 anos de folga cobrem aniversário e arredondamento do laboratório */
+      if (Math.abs(perfil.idade - esperada) > 2)
+        return `Pela idade não parece a mesma pessoa do histórico: na coleta de ${dataBR(r.data)} eram ` +
+               `${r.perfil.idade} anos, o que daria cerca de ${Math.round(esperada)} nesta data, mas o laudo diz ${perfil.idade}.`;
+    }
+  }
+  return null;
 }
 
 const hojeISO = () => new Date().toISOString().slice(0,10);
@@ -2537,7 +2608,7 @@ function renderHistorico(){
 }
 
 function carregarExame(reg, op={}){
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.lines = null;
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.lines = null; state.perfilDoLaudo = null;
   for (const [id,info] of Object.entries(reg.valores)){
     state.values[id] = info.v;
     state.origem[id] = info.origem;
@@ -3180,7 +3251,7 @@ for (const b of ['#btn-hist-importar','#btn-hist-importar2'])
 $('#file-hist').addEventListener('change', e => { if (e.target.files[0]) importarHistorico(e.target.files[0]); e.target.value=''; });
 $('#coleta').addEventListener('change', renderHistorico);
 $('#btn-reset').addEventListener('click', () => {
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.shown = [];
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.shown = []; state.perfilDoLaudo = null;
   $('#card-values').classList.add('hidden'); $('#card-report').classList.add('hidden');
   fileInput.value = ''; $('#coleta').value = ''; setStatus('');
   renderHistorico();
