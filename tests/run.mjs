@@ -613,8 +613,14 @@ try {
        `${gNormais.length} grupo(s)`);
 
     const serie = await textoDoCard(p, 'Leitura da série');
-    ok(/Hemoglobina — abaixo da referência em 11 coleta\(s\) seguida\(s\), em melhora/.test(serie),
-       'persistência informa a direção (em melhora)');
+    /* A contagem para na janela: 11 coletas seguidas fora viram 5, que é o
+       horizonte em que "persistente" ainda fala do presente. Mas a corrida
+       inteira continua dita em seguida, senão trocaríamos ruído por amnésia:
+       esta hemoglobina está parada hoje e veio de 9,3 há quase três anos. */
+    ok(/Hemoglobina — abaixo da referência em 5 coleta\(s\) seguida\(s\)/.test(serie),
+       'persistência é contada dentro da janela das últimas coletas');
+    ok(/são 11 coletas seguidas desde 30\/12\/2021.*em melhora no conjunto/.test(serie),
+       'a corrida inteira é dita depois, com a direção do conjunto');
     ok(/Paratormônio \(PTH\) — subiu e voltou a cair/.test(serie), 'reversão reconhecida (pico e recuo)');
     ok(/PSA total — subindo/.test(serie) && /duplicação/.test(serie), 'tendência linear com tempo de duplicação');
     ok(/Paratormônio \(PTH\) — subiu e voltou a cair/.test(serie), 'reversão preservada nos exames sentinela');
@@ -695,8 +701,32 @@ try {
     ok(/Hemoglobina — mudou de patamar/.test(serie), 'degrau limpo é reconhecido como mudança de patamar');
     ok(!/PSA total —/.test(serie), 'exame estável não vira tendência');
     ok(!/Basófilos/.test(serie), 'exame ruidoso não vira tendência');
-    ok(/Hemoglobina — abaixo da referência em 7 coleta\(s\) seguida\(s\), em melhora/.test(serie),
+    ok(/Hemoglobina — abaixo da referência em 5 coleta\(s\) seguida\(s\), em melhora/.test(serie),
        'persistência em melhora mesmo com a tendência em degrau');
+    await ctx.close();
+  }
+
+  /* ---------- 4b. achado persistente fala do presente ----------
+     Um exame que ficou fora da faixa em 2021 e nunca mais foi pedido não é um
+     achado persistente de hoje — e aparecia ao lado dos atuais como se fosse.
+     A persistência passa a ser contada só nas últimas coletas. */
+  console.log('\n\x1b[1mJanela dos achados persistentes\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    await importar(p, 'serie-janela.json');
+    await abrirColeta(p, 0);                     /* a coleta mais recente */
+    const serie = await textoDoCard(p, 'Leitura da série');
+    ok(/Hemoglobina — abaixo da referência em 4 coleta\(s\) seguida\(s\)/.test(serie),
+       'persistência das últimas coletas aparece');
+    ok(!/Ferritina/.test(serie),
+       'ferritina baixa em 2021, não medida desde então, não é achado de hoje');
+
+    /* e abrindo a coleta antiga, quando ela ERA o presente, o achado existe */
+    await abrirColeta(p, 4);
+    const antiga = await textoDoCard(p, 'Leitura da série');
+    ok(/Ferritina — abaixo da referência em 3 coleta\(s\) seguida\(s\)/.test(antiga),
+       'na época, a ferritina era sim um achado persistente');
     await ctx.close();
   }
 

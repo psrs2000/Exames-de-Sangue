@@ -3360,7 +3360,7 @@ function montarSeries(vals, ctx){
       if (!byId[id] || info == null || !isFinite(info.v)) continue;
       (series[id] = series[id] || []).push({data:reg.data, v:info.v, ref:info.ref || null, refLab:info.refLab});
     }
-  return {series, dataAtual, nColetas:registros.length};
+  return {series, dataAtual, nColetas:registros.length, datas:registros.map(r=>r.data)};
 }
 
 const foraDe = (v, ref) => ref ? ((ref[0] != null && v < ref[0]) ? 'abaixo'
@@ -3406,8 +3406,16 @@ function ajusteDegrau(pts){
                Math.max(...ys.slice(melhor.j)) < Math.min(...ys.slice(0,melhor.j))};
 }
 
+/* Achado persistente é sobre AGORA. Ancorá-lo na última medição de cada exame
+   faz um resultado de 2016, de um exame que a pessoa parou de pedir, aparecer
+   como "fora da referência em 4 coletas seguidas" ao lado dos de hoje. A
+   persistência passa a ser contada só dentro das últimas coletas — a aberta e
+   as quatro anteriores —, que é o horizonte em que ela ainda diz algo. */
+const JANELA_PERSISTENCIA = 5;
+
 function analisarSerie(vals, st, ctx){
-  const {series, dataAtual, nColetas} = montarSeries(vals, ctx);
+  const {series, dataAtual, nColetas, datas} = montarSeries(vals, ctx);
+  const janela = new Set(datas.slice(-JANELA_PERSISTENCIA));
   if (nColetas < 2) return null;
   const persistentes = [], tendencias = [], pessoais = [], metodos = [];
 
@@ -3432,21 +3440,38 @@ function analisarSerie(vals, st, ctx){
       }
     }
 
-    /* 1. persistência: quantas coletas seguidas, até a mais recente, ficaram fora */
-    const situ = pts.map(p => foraDe(p.v, p.ref));
+    /* 1. persistência: quantas coletas seguidas, DENTRO DA JANELA, ficaram fora */
+    const recentes = pts.filter(p => janela.has(p.data));
+    const situ = recentes.map(p => foraDe(p.v, p.ref));
     let seq = 0;
     for (let i = situ.length-1; i >= 0 && situ[i] && situ[i] === situ[situ.length-1]; i--) seq++;
+    /* A janela decide o que é notícia, mas a sequência inteira ainda conta a
+       história: uma hemoglobina parada hoje pode vir de 9,2 há três anos, e
+       perder isso seria trocar ruído por amnésia. */
+    const situT = pts.map(p => foraDe(p.v, p.ref));
+    let seqT = 0;
+    for (let i = situT.length-1; i >= 0 && situT[i] && situT[i] === situT[situT.length-1]; i--) seqT++;
     if (seq >= 2){
-      const desde = pts[pts.length - seq].data;
+      const desde = recentes[recentes.length - seq].data;
       const meses = mesesEntre(desde, dataAtual);
       if (seq >= 3 || meses >= 3){
         const lado = situ[situ.length-1];
-        const de = pts[pts.length-seq].v, ate = pts[pts.length-1].v;
+        const de = recentes[recentes.length-seq].v, ate = recentes[recentes.length-1].v;
         const varSeq = de !== 0 ? (ate - de)/Math.abs(de)*100 : 0;
         /* "sempre abaixo" pode esconder uma melhora grande: a direção precisa aparecer */
         const rumo = Math.abs(varSeq) <= rcv ? 'estável'
           : ((lado === 'abaixo') === (varSeq > 0)) ? 'em melhora' : 'piorando';
-        persistentes.push({id, a, prio, lado, seq, total:pts.length, meses, desde,
+        /* a corrida inteira, quando for maior que a janela */
+        let longo = null;
+        if (seqT > seq){
+          const d0 = pts[pts.length-seqT], d1 = pts[pts.length-1];
+          const varT = d0.v !== 0 ? (d1.v - d0.v)/Math.abs(d0.v)*100 : 0;
+          longo = {seq:seqT, desde:d0.data, de:d0.v, ate:d1.v, varT,
+            rumo: Math.abs(varT) <= rcv ? 'estável'
+                : ((lado === 'abaixo') === (varT > 0)) ? 'em melhora' : 'piorando'};
+        }
+        persistentes.push({id, a, prio, lado, seq, total:recentes.length, meses, desde, longo,
+          ultimaMedida: recentes[recentes.length-1].data,
           primeiro:de, ultimo:ate, varSeq, rumo});
       }
     }
@@ -3540,7 +3565,10 @@ function serieHtml(an){
         <p>De ${dataBR(p.desde)} até ${dataBR(an.dataAtual)} (${periodo(p.meses)}), sempre ${p.lado}:
         ${fmt(p.primeiro, p.a.dec)} → ${fmt(p.ultimo, p.a.dec)} ${escapeHtml(p.a.un)}${
         p.rumo !== 'estável' ? ` (${p.varSeq > 0 ? '+' : ''}${fmt(p.varSeq,0)}%)` : ''}.
-        ${p.rumo === 'em melhora' ? 'A direção é boa, mas o resultado ainda não voltou para a faixa.' : ''}</p></div>`;
+        ${p.rumo === 'em melhora' ? 'A direção é boa, mas o resultado ainda não voltou para a faixa.' : ''}</p>
+        ${p.longo ? `<p class="muted"><small>Olhando mais para trás: são ${p.longo.seq} coletas seguidas
+          desde ${dataBR(p.longo.desde)}, de ${fmt(p.longo.de, p.a.dec)} para ${fmt(p.longo.ate, p.a.dec)}
+          ${escapeHtml(p.a.un)} — ${p.longo.rumo} no conjunto.</small></p>` : ''}</div>`;
     const frente = an.persistentes.slice(0,8), resto = an.persistentes.slice(8);
     blocos.push(`<details class="recolhivel"><summary>Achados persistentes
       <span class="conta">${an.persistentes.length}</span></summary>
