@@ -642,6 +642,13 @@ const ANALYTES = [
 {id:'bilirrubina_direta',nome:'Bilirrubina direta',cat:'hepatico',un:'mg/dL',dec:2,ali:['bilirrubina direta','bilirrubina conjugada'],ref:[null,0.3],conv:{'umol/l':0.0585},
  simples:'Fração da bilirrubina já processada pelo fígado.',tecnico:'Elevação indica colestase ou lesão hepatocelular.',
  alto:'Sugere dificuldade na eliminação da bile.',baixo:'Sem significado clínico.'},
+{id:'bilirrubina_indireta',nome:'Bilirrubina indireta',cat:'hepatico',un:'mg/dL',dec:2,
+ ali:['bilirrubina indireta','bilirrubina nao conjugada','bilirrubina não conjugada','bilirrubina livre'],
+ ref:[null,0.8],conv:{'umol/l':0.0585},
+ simples:'Fração da bilirrubina que ainda não passou pelo fígado.',
+ tecnico:'Predomínio indireto com enzimas normais e sem anemia é o padrão da síndrome de Gilbert; com anemia e LDH alta, investiga-se hemólise.',
+ alto:'Costuma ser síndrome de Gilbert, uma variação benigna e comum, mas pede checar se não há destruição de hemácias.',
+ baixo:'Sem significado clínico.'},
 
 {id:'albumina',nome:'Albumina',cat:'hepatico',un:'g/dL',dec:1,ali:['albumina'],ref:[3.5,5.2],conv:{'g/l':0.1},
  simples:'Principal proteína do sangue, produzida pelo fígado. Reflete nutrição e função hepática.',
@@ -960,6 +967,13 @@ const ANALYTES = [
  tecnico:'Unidade e faixa variam muito com o método (diálise de equilíbrio, cálculo por Vermeulen ou dosagem direta), e os valores não são intercambiáveis entre laboratórios — a faixa do próprio laudo é a que vale. Preferir o cálculo a partir de testosterona total e SHBG.',
  alto:'Interpretar com a testosterona total e a SHBG, pela faixa do próprio laboratório.',
  baixo:'Mesma ressalva: depende do método.'},
+{id:'dht',nome:'DHT (di-hidrotestosterona)',cat:'hormonios',un:'pg/mL',dec:1,
+ ali:['dht','dihidrotestosterona','di-hidrotestosterona','dihidro testosterona','5 alfa dihidrotestosterona'],
+ ref:null,conv:{'ng/dl':10},
+ simples:'Forma mais potente da testosterona, produzida nos próprios tecidos — é a que age no couro cabeludo, na pele e na próstata.',
+ tecnico:'Sem faixa embutida de propósito: imunoensaio e espectrometria de massas dão valores que não são intercambiáveis, e o resultado sai ora em pg/mL ora em ng/dL (10 pg/mL = 1 ng/dL). Vale a faixa do próprio laudo. Interpretar junto de testosterona total e SHBG; a relação DHT/testosterona reflete a atividade da 5-alfa-redutase.',
+ alto:'Associa-se a calvície de padrão masculino, acne e hirsutismo; em homens, ao crescimento da próstata.',
+ baixo:'Aparece com uso de inibidores da 5-alfa-redutase (finasterida, dutasterida).'},
 {id:'shbg',nome:'SHBG',cat:'hormonios',un:'nmol/L',dec:1,
  ali:['globulina ligadora de hormonios sexuais','globulina transportadora de hormonios sexuais','shbg'],
  ref:{F:[18,114],M:[10,57]},
@@ -1740,6 +1754,15 @@ const COERENCIA = [
     return tem(v,'bilirrubina_total','bilirrubina_direta') && v.bilirrubina_direta > v.bilirrubina_total * 1.02
       ? `a bilirrubina direta (${fmt(v.bilirrubina_direta,2)}) não pode ser maior que a total (${fmt(v.bilirrubina_total,2)})` : null;
   }},
+  /* As três frações são uma soma fechada. Com valores pequenos (0,1 / 0,2 / 0,3) um
+     percentual acusaria qualquer arredondamento do laudo, então a tolerância é
+     absoluta: 0,15 mg/dL, ou 12% quando a bilirrubina está alta. */
+  {ids:['bilirrubina_total','bilirrubina_direta','bilirrubina_indireta'], testa(v){
+    if (!tem(v,'bilirrubina_total','bilirrubina_direta','bilirrubina_indireta')) return null;
+    const soma = v.bilirrubina_direta + v.bilirrubina_indireta;
+    return Math.abs(soma - v.bilirrubina_total) > Math.max(0.15, v.bilirrubina_total*0.12)
+      ? `direta ${fmt(v.bilirrubina_direta,2)} + indireta ${fmt(v.bilirrubina_indireta,2)} somam ${fmt(soma,2)}, mas a bilirrubina total é ${fmt(v.bilirrubina_total,2)} mg/dL` : null;
+  }},
   {ids:['proteinas_totais','albumina'], testa(v){
     return tem(v,'proteinas_totais','albumina') && v.albumina > v.proteinas_totais * 1.02
       ? `a albumina (${fmt(v.albumina,1)}) não pode ser maior que as proteínas totais (${fmt(v.proteinas_totais,1)})` : null;
@@ -1874,6 +1897,12 @@ function computeDerived(vals, ctx){
   if (alb != null && ca != null && alb < 4)
     add('ca_corr', ca + 0.8*(4 - alb), {cat:'minerais', rot:'Cálcio corrigido pela albumina', un:'mg/dL', dec:1,
       txt:'ajuste necessário quando a albumina está baixa'});
+  /* Muito laudo traz só total e direta. A indireta é a diferença, e é ela que conta
+     a história: predomínio indireto é Gilbert ou hemólise, não colestase. */
+  const biliT = g('bilirrubina_total'), biliD = g('bilirrubina_direta');
+  if (biliT != null && biliD != null && biliT - biliD >= 0 && vals['bilirrubina_indireta'] == null)
+    d['_inj_bilirrubina_indireta'] = {v: biliT - biliD, inject:'bilirrubina_indireta', hidden:true};
+
   const leuco = g('leucocitos');
   for (const [pct, abs] of [['neutrofilos_pct','neutrofilos_abs'],['linfocitos_pct','linfocitos_abs']]){
     if (leuco != null && vals[pct] != null && vals[abs] == null)
@@ -3153,7 +3182,7 @@ const LIMIAR_EVOLUCAO = {
   hemacias:5, vcm:5, calcio:5, calcio_ionico:5, sodio:5, potassio:5, albumina:5, hba1c:5,
   ferro:25, cpk:25, insulina:25, homa_beta:25, eosinofilos_pct:25, basofilos_pct:25,
   monocitos_pct:25, neutrofilos_bast:25, pcr:25, vhs:25, amilase:25, lipase:25, ldh:25,
-  bilirrubina_total:25, bilirrubina_direta:25, triglicerideos:20
+  bilirrubina_total:25, bilirrubina_direta:25, bilirrubina_indireta:25, triglicerideos:20
 };
 
 function calcularEvolucao(vals, st, ctx){
@@ -3342,7 +3371,7 @@ const CVI = {
   glicose:5.7, hba1c:1.9, insulina:21, homa_ir:24, glicemia_media:1.9,
   ureia:12, creatinina:5, tfg:5, acido_urico:8.6,
   tgo:12, tgp:20, ggt:14, fosfatase_alcalina:6.5, bilirrubina_total:22,
-  bilirrubina_direta:25, albumina:3.2, proteinas_totais:2.8,
+  bilirrubina_direta:25, bilirrubina_indireta:22, albumina:3.2, proteinas_totais:2.8,
   tsh:20, t4_livre:5.5, t3:8,
   vitamina_d:12, vitamina_b12:13, acido_folico:15, ferro:27, ferritina:15,
   transferrina:3, sat_transferrina:27,

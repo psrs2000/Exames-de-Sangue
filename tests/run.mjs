@@ -10,6 +10,8 @@ import {chromium} from 'playwright';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import os from 'node:os';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,6 +86,22 @@ const textoDoCard = async (p, titulo) => {
 };
 
 /* ====================== execução ====================== */
+/* Um erro de sintaxe no <script type="module"> não derruba a página: ela só nunca
+   reage, e a suíte morria num timeout de 60s sem dizer por quê. Checar antes custa
+   milissegundos e aponta a linha. */
+{
+  const mod = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8')
+    .match(/<script type="module">([\s\S]*?)<\/script>/);
+  if (!mod){ console.error('index.html: não achei o <script type="module">'); process.exit(2); }
+  const tmp = path.join(os.tmpdir(), `exames-sintaxe-${process.pid}.mjs`);
+  fs.writeFileSync(tmp, mod[1]);
+  const r = spawnSync(process.execPath, ['--check', tmp], {encoding:'utf8'});
+  fs.unlinkSync(tmp);
+  if (r.status !== 0){
+    console.error('\x1b[31mindex.html não compila:\x1b[0m\n' + (r.stderr || '').split('\n').slice(0,6).join('\n'));
+    process.exit(2);
+  }
+}
 if (!fs.existsSync(path.join(raiz, 'node_modules', 'pdfjs-dist'))){
   console.error('Faltam dependências de teste. Rode: npm install');
   process.exit(2);
@@ -531,6 +549,81 @@ try {
     await p3.click('#btn-colar');
     await p3.click('#btn-ler-colado');
     ok(await p3.locator('#card-values').isHidden(), 'colar vazio não abre a conferência');
+    await ctx.close();
+  }
+
+  /* ---------- 2d. bilirrubina indireta ----------
+     As três frações são uma soma fechada, e é a indireta que separa Gilbert e
+     hemólise de colestase. Muito laudo traz só total e direta: aí ela tem de sair
+     da subtração, senão a leitura perde justamente a fração que conta a história. */
+  console.log('\n\x1b[1mBilirrubina: as três frações\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const cabeca = ['LABORATÓRIO DE TESTE', 'Nascimento/Sexo: 02/04/1984 / F',
+                    'Data da coleta: 05/03/2025', ''].join('\n');
+    const colar = async linhas => {
+      const p = await novaPagina(ctx, erros);
+      await p.click('#btn-colar');
+      await p.fill('#texto-colado', cabeca + linhas.join('\n'));
+      await p.click('#btn-ler-colado');
+      await p.waitForSelector('#card-values:not(.hidden)', {timeout:30000});
+      return p;
+    };
+
+    const p1 = await colar(['Bilirrubina total: 1,10 mg/dL',
+                            'Bilirrubina direta: 0,20 mg/dL',
+                            'Bilirrubina indireta: 0,90 mg/dL']);
+    const lidas = await p1.evaluate(() => ({...window.EXAMES.state.values}));
+    igual(lidas.bilirrubina_indireta, 0.9, 'bilirrubina indireta é lida do laudo');
+    igual(lidas.bilirrubina_direta, 0.2, 'e não é confundida com a direta');
+    const inc1 = await p1.evaluate(() =>
+      window.EXAMES.checarCoerencia({...window.EXAMES.state.values}, {sex:'F', age:41}).map(a => a.msg));
+    igual(inc1, [], 'três frações que fecham não geram aviso');
+
+    /* só total e direta: a indireta sai da subtração e vira resultado */
+    const p2 = await colar(['Bilirrubina total: 1,10 mg/dL', 'Bilirrubina direta: 0,20 mg/dL']);
+    await p2.click('#btn-analyze');
+    await p2.waitForSelector('#card-report:not(.hidden)');
+    const rel = await textoDoCard(p2, 'Resultados');
+    ok(/Bilirrubina indireta/.test(rel), 'laudo sem a indireta: ela é calculada e aparece');
+    ok(/Bilirrubina indireta[^0-9]*0,90/.test(rel.replace(/\s+/g,' ')),
+       'e vale total menos direta', rel.replace(/\s+/g,' ').match(/Bilirrubina indireta.{0,40}/)?.[0]);
+    const gravado = await p2.evaluate(() => window.EXAMES.analyze({scroll:false}).vals.bilirrubina_indireta);
+    ok(Math.abs(gravado - 0.9) < 1e-9,
+       'o valor calculado entra nos resultados, então forma série no histórico', String(gravado));
+
+    /* frações que não fecham: isso é erro de leitura ou de digitação, e tem de doer */
+    const p3 = await colar(['Bilirrubina total: 1,10 mg/dL',
+                            'Bilirrubina direta: 0,20 mg/dL',
+                            'Bilirrubina indireta: 0,50 mg/dL']);
+    const inc3 = await p3.evaluate(() =>
+      window.EXAMES.checarCoerencia({...window.EXAMES.state.values}, {sex:'F', age:41}).map(a => a.msg));
+    ok(inc3.some(m => /somam 0,70.*total é 1,10/.test(m)),
+       'frações que não somam a total viram incoerência', JSON.stringify(inc3));
+
+    /* laudo com bilirrubina baixa: 0,1 + 0,2 = 0,3 arredonda, e não pode acusar */
+    const p4 = await colar(['Bilirrubina total: 0,30 mg/dL',
+                            'Bilirrubina direta: 0,10 mg/dL',
+                            'Bilirrubina indireta: 0,20 mg/dL']);
+    const inc4 = await p4.evaluate(() =>
+      window.EXAMES.checarCoerencia({...window.EXAMES.state.values}, {sex:'F', age:41}).map(a => a.msg));
+    igual(inc4, [], 'valores pequenos não disparam a regra por arredondamento');
+
+    /* DHT entra sem faixa embutida: imunoensaio e espectrometria não são
+       intercambiáveis e o resultado sai ora em pg/mL ora em ng/dL. Então ela é
+       lida, guardada e acompanhada, mas só recebe veredito com a faixa do laudo. */
+    const p5 = await colar(['DHT Dihidrotestosterona: 466,0 pg/mL']);
+    igual(await p5.evaluate(() => window.EXAMES.state.values.dht), 466,
+       'DHT é reconhecida pelo nome que os laudos usam');
+    const semFaixa = await p5.evaluate(() =>
+      window.EXAMES.classify(window.EXAMES.byId.dht, 466, {sex:'F', age:41}).status);
+    igual(semFaixa, 'info', 'sem faixa do laudo, a DHT é informada sem veredito');
+    const comFaixa = await p5.evaluate(() =>
+      window.EXAMES.classify(window.EXAMES.byId.dht, 466, {sex:'F', age:41, labRefs:{dht:[24,368]}}).status);
+    igual(comFaixa, 'alto', 'com a faixa do próprio laboratório, ela é julgada');
+    const emNgDl = await colar(['DHT: 46,6 ng/dL']);
+    igual(await emNgDl.evaluate(() => window.EXAMES.state.values.dht), 466,
+       'resultado em ng/dL é convertido para pg/mL (fator 10)');
     await ctx.close();
   }
 
