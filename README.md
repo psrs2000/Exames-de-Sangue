@@ -229,6 +229,15 @@ Como funciona:
   cima o que mudou mais do que aquele exame costuma oscilar (o limiar é por exame — 5% no PSA e na
   creatinina, 25% no ferro sérico e na CPK), o que cruzou a faixa e o que segue alterado. Exames sem
   par no laudo anterior aparecem como *primeira medida*.
+- **Nenhum exame some do histórico.** Um exame que você mediu antes e não pediu nesta coleta
+  continua na tabela, com a última medida e a data dela: se estava **fora da faixa**, fica no fim
+  do seu grupo, que é onde você vai conferi-lo; se estava dentro, fica numa lista ao pé da tabela,
+  fechada, para não afogar os resultados de hoje. Em 26 coletas reais isso são 7 linhas a mais na
+  tabela e 55 na lista.
+- **Achado persistente fala do presente.** A contagem de "fora da referência em N coletas seguidas"
+  vale dentro das últimas cinco coletas — a aberta e as quatro anteriores. Sem essa janela, um
+  exame alterado em 2021 e nunca mais pedido aparecia ao lado dos achados de hoje. Quando a corrida
+  é mais longa que a janela, ela é dita logo abaixo, com a direção do conjunto.
 - **Qual exame analisar é escolha sua.** O app não abre nada sozinho: no histórico, "Abrir análise"
   leva direto ao relatório daquele exame, com a evolução calculada **até a data dele**. Abrir um
   exame do meio mostra a evolução até aquele ponto, e não a história inteira.
@@ -312,7 +321,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 258 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 266 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |

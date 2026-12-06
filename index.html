@@ -134,6 +134,7 @@ input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
 .st.alto{background:var(--high-soft);color:var(--high)} .st.baixo{background:var(--low-soft);color:var(--low)}
 .st.normal{background:var(--ok-soft);color:var(--ok)} .st.critico{background:var(--crit);color:#fff}
 .st.limite{background:var(--warn-soft);color:var(--warn)}
+.st.info{background:var(--surface-2);color:var(--muted)}
 .gauge{position:relative;height:8px;border-radius:999px;margin:12px 0 6px;overflow:hidden;
   background:linear-gradient(90deg,var(--low-soft) 0 25%,var(--ok-soft) 25% 75%,var(--high-soft) 75% 100%)}
 .gauge i{position:absolute;top:25%;height:50%;left:25%;width:50%;background:var(--ok);opacity:.35;border-radius:999px}
@@ -164,6 +165,7 @@ table.evo th{text-align:left;font-size:.72rem;text-transform:uppercase;letter-sp
 table.evo td{padding:7px 8px;border-bottom:1px solid var(--surface-2);vertical-align:middle}
 table.evo td.num{font-family:var(--mono);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 table.evo td.spark{width:112px;padding:2px 8px}
+table.evo tr.semhoje td{color:var(--muted)}
 table.evo tr.cat td{background:var(--surface-2);font-weight:700;font-size:.8rem;padding:6px 8px;
   border-bottom:none;letter-spacing:.01em}
 .conta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:7px 10px;margin:6px 0;
@@ -179,6 +181,12 @@ details.normais h3.grp{margin:14px 0 6px}
 .delta.sobe{color:var(--high)} .delta.desce{color:var(--low)} .delta.igual{color:var(--muted)}
 .delta.bom{color:var(--ok)} .delta.ruim{color:var(--high)}
 @media (max-width:560px){table.evo td.spark{display:none}table.evo{font-size:.82rem}}
+details.guardados{border:none;padding:0;margin:12px 0 0;background:none;box-shadow:none}
+details.guardados>summary{font-size:.86rem;font-weight:700;color:var(--muted);cursor:pointer;
+  list-style:none;display:flex;gap:7px;align-items:center}
+details.guardados>summary::-webkit-details-marker{display:none}
+details.guardados>summary::before{content:'\25b8';font-size:.8rem}
+details.guardados[open]>summary::before{content:'\25be'}
 details.recolhivel{border:none;padding:0;margin:14px 0 0;background:none;box-shadow:none}
 details.recolhivel>summary{font-size:1rem;font-weight:700;list-style:none;cursor:pointer;
   display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;background:var(--surface-2)}
@@ -203,6 +211,7 @@ details.recolhivel>summary .conta{margin-left:auto;font-size:.75rem;font-weight:
   details.menores{border:none;padding:0}
   details.menores>*:not(summary),
   details.recolhivel>*:not(summary){display:block !important}   /* garante o conteúdo mesmo fechado */
+  details.guardados>*:not(summary){display:block !important}
   details.menores>summary{font-size:1.15rem;margin:18px 0 8px}
   table.tudo{width:100%;border-collapse:collapse;font-size:.78rem}
   table.tudo th{text-align:left;border-bottom:1px solid var(--border);padding:4px 6px;font-size:.72rem;
@@ -2627,7 +2636,7 @@ function analyze(op={}){
   $('#v-tech').addEventListener('click', () => setView('tech'));
   $('#btn-print').addEventListener('click', () => window.print());
   /* um <details> fechado não imprime o conteúdo: abrimos antes e restauramos depois */
-  const recolhidos = () => [...document.querySelectorAll('details.menores, details.recolhivel')];
+  const recolhidos = () => [...document.querySelectorAll('details.menores, details.recolhivel, details.guardados')];
   window.addEventListener('beforeprint', () => recolhidos().forEach(d => { d.dataset.reabrir = d.open ? '' : '1'; d.open = true; }));
   window.addEventListener('afterprint', () => recolhidos().forEach(d => { if (d.dataset.reabrir) d.open = false; }));
   $('#btn-edit').addEventListener('click', () => $('#card-values').scrollIntoView({behavior:'smooth'}));
@@ -3179,11 +3188,30 @@ function calcularEvolucao(vals, st, ctx){
     linhas.push({id, a, antes, agora:v, pct, deltaAbs, cl, serie, mudouSituacao, relevante,
       dataAntes:prev.data, prio:prioridadeDe(id, cl || {status:'normal', sev:0})});
   }
-  /* todos aparecem; a ordem apenas coloca o que é notícia clínica em cima */
-  linhas.sort((x,y) => (y.relevante - x.relevante) || (y.prio - x.prio) ||
-    (Math.abs(y.pct ?? -1) - Math.abs(x.pct ?? -1)));
+  /* Relato do usuário: exames sumiam do histórico. Um exame medido antes e não
+     pedido nesta coleta não aparecia em lugar nenhum da tabela — e era justamente
+     onde se iria conferir um achado antigo. Ele entra com a última medida, a data
+     dela e a situação que tinha na época; sem valor de hoje, não há variação. */
+  for (const reg of [...anteriores].reverse()){
+    for (const [id, m] of Object.entries(reg.valores)){
+      if (id in vals || !byId[id] || !m || !isFinite(m.v)) continue;
+      if (linhas.some(l => l.id === id)) continue;
+      const a = byId[id];
+      const serie = anteriores.filter(r => r.valores[id] != null && isFinite(r.valores[id].v))
+        .map(r => ({data:r.data, v:r.valores[id].v}));
+      linhas.push({id, a, antes:m.v, agora:null, pct:null, cl:null, serie, mudouSituacao:false,
+        relevante:false, semAtual:true, dataAntes:reg.data,
+        foraNaEpoca: m.ref ? foraDaFaixa(m.v, m.ref) : null,
+        prio:prioridadeDe(id, {status:'normal', sev:0})});
+    }
+  }
+  /* todos aparecem; a ordem apenas coloca o que é notícia clínica em cima e deixa
+     no fim de cada grupo o que não foi medido hoje */
+  linhas.sort((x,y) => (!!x.semAtual - !!y.semAtual) || (y.relevante - x.relevante) ||
+    (y.prio - x.prio) || (Math.abs(y.pct ?? -1) - Math.abs(x.pct ?? -1)));
   const souNovo = !state.historico.some(r => r.data === dataAtual);
-  return {prev, linhas, dataAtual, souNovo, relevantes:linhas.filter(l => l.relevante).length};
+  return {prev, linhas, dataAtual, souNovo, relevantes:linhas.filter(l => l.relevante).length,
+    naoMedidos:linhas.filter(l => l.semAtual).length};
 }
 const foraDaFaixa = (v, ref) =>
   (ref[0] != null && v < ref[0]) || (ref[1] != null && v > ref[1]);
@@ -3223,6 +3251,16 @@ function sparkline(serie, ref, status){
 function evolucaoHtml(evo, ctx){
   if (!evo || !evo.linhas.length) return '';
   const linha = L => {
+    if (L.semAtual){
+      const selo = L.foraNaEpoca ? '<span class="st limite">estava fora da faixa</span>'
+        : '<span class="st info">não medido hoje</span>';
+      return `<tr class="semhoje">
+      <td>${escapeHtml(L.a.nome)} ${selo}</td>
+      <td class="spark">${sparkline(L.serie, refOf(L.a, ctx), 'info')}</td>
+      <td class="num">${fmt(L.antes, L.a.dec)} <span class="muted">${escapeHtml(L.a.un)}</span></td>
+      <td class="num">—</td>
+      <td class="num delta igual"><small>última em ${dataBR(L.dataAntes)}</small></td></tr>`;
+    }
     if (L.pct == null){
       const semPar = L.antes == null;
       return `<tr>
@@ -3247,12 +3285,22 @@ function evolucaoHtml(evo, ctx){
       <td class="num delta ${corDelta}" title="${dir === 'sobe' ? 'subiu' : dir === 'desce' ? 'desceu' : 'estável'}">${seta} ${fmt(Math.abs(L.pct),0)}%</td>
     </tr>`;
   };
+  /* Todos têm de constar — mas 60 linhas cinzentas afogariam os 20 resultados de
+     hoje. Então: o que não foi medido e estava FORA da faixa fica na tabela, no fim
+     do seu grupo, porque é o que se vai conferir; o resto fica logo abaixo, numa
+     lista que abre com um clique. Nada sai do histórico, nada atropela o presente. */
+  const naTabela = evo.linhas.filter(L => !L.semAtual || L.foraNaEpoca);
+  const guardados = evo.linhas.filter(L => L.semAtual && !L.foraNaEpoca);
   const nSerie = state.historico.filter(r => r.data <= evo.dataAtual).length + (evo.souNovo ? 1 : 0);
   const inicio = state.historico.length ? state.historico[0].data : evo.prev.data;
   return `<div class="card"><h2>📈 Evolução — coleta de ${dataBR(evo.dataAtual)}</h2>
     <p class="muted"><small><b>As colunas comparam com a coleta anterior, ${dataBR(evo.prev.data)}.</b>
     A miniatura de tendência mostra a série inteira${nSerie > 2 ? `: ${nSerie} coletas desde ${dataBR(inicio)}` : ''}.
-    Todos os ${evo.linhas.length} exames deste laudo, agrupados por sistema. Dentro de cada grupo, e entre os
+    Todos os ${evo.linhas.length - evo.naoMedidos} exames deste laudo, agrupados por sistema${evo.naoMedidos
+      ? `, e mais ${evo.naoMedidos} que você já mediu antes e não constam desta coleta: nada desaparece do
+        histórico. Os que estavam fora da faixa ficam no fim de cada grupo, com a última medida e a data
+        dela; os que estavam dentro ficam na lista ao pé da tabela` : ''}.
+    Dentro de cada grupo, e entre os
     grupos, vale a relevância clínica — variações maiores do que esse exame costuma oscilar, cruzamentos da
     faixa e resultados que seguem alterados vêm primeiro.
     Cada valor é comparado com a faixa que valia na época de cada coleta.</small></p>
@@ -3260,9 +3308,17 @@ function evolucaoHtml(evo, ctx){
       <th style="text-align:right">${dataBR(evo.prev.data)}</th>
       <th style="text-align:right">${dataBR(evo.dataAtual)}</th>
       <th style="text-align:right">Variação</th></tr></thead>
-      <tbody>${agruparPorCat(evo.linhas, L => L.a.cat).map(([cat, ls]) =>
+      <tbody>${agruparPorCat(naTabela, L => L.a.cat).map(([cat, ls]) =>
         `<tr class="cat"><td colspan="5">${tituloCat(cat)}</td></tr>` + ls.map(linha).join('')
-      ).join('')}</tbody></table></div>`;
+      ).join('')}</tbody></table>
+    ${guardados.length ? `<details class="guardados"><summary>🗂️ ${guardados.length} exame(s) do seu
+      histórico fora desta coleta, com a última medida dentro da faixa</summary>
+      <table class="evo"><tbody>${agruparPorCat(guardados, L => L.a.cat).map(([cat, ls]) =>
+        `<tr class="cat"><td colspan="3">${tituloCat(cat)}</td></tr>` + ls.map(L => `<tr class="semhoje">
+          <td>${escapeHtml(L.a.nome)}</td>
+          <td class="num">${fmt(L.antes, L.a.dec)} <span class="muted">${escapeHtml(L.a.un)}</span></td>
+          <td class="num"><small>última em ${dataBR(L.dataAntes)}</small></td></tr>`).join('')
+      ).join('')}</tbody></table></details>` : ''}</div>`;
 }
 
 /* ---------- 13. Leitura da série -----------------------------------------

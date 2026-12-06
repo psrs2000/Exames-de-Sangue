@@ -597,7 +597,8 @@ try {
     ok(/11 coletas desde 30\/12\/2021/.test(evo), 'subtítulo separa a série inteira da comparação');
     const linhas = await p.locator('table.evo tbody tr:not(.cat)').count();
     ok(linhas >= 50, 'evolução lista todos os exames do laudo', `listou ${linhas}`);
-    ok(/PSA total/.test(evo.slice(0, 700)), 'exame que segue alterado aparece no topo mesmo variando pouco');
+    ok(/PSA total/.test(evo.slice(evo.indexOf('Variação'), evo.indexOf('Variação') + 300)),
+       'exame que segue alterado aparece no topo mesmo variando pouco');
 
     /* Agrupar por sistema não pode desfazer a ordem por relevância: os grupos saem
        na ordem da primeira aparição, então o grupo do exame mais relevante vem
@@ -721,6 +722,33 @@ try {
        'persistência das últimas coletas aparece');
     ok(!/Ferritina/.test(serie),
        'ferritina baixa em 2021, não medida desde então, não é achado de hoje');
+
+    /* Tirá-la dos achados de hoje não pode tirá-la do histórico: é o outro lado
+       do mesmo relato. Ela tem de estar na tabela de evolução, com a última
+       medida, a data dela e a situação que tinha na época. */
+    const evo = await textoDoCard(p, 'Evolução —');
+    ok(/Ferritina/.test(evo), 'exame não medido nesta coleta continua na tabela de evolução');
+    ok(/Ferritina\s*estava fora da faixa/.test(evo),
+       'e diz que a última medida estava fora da faixa');
+    ok(/última em 15\/01\/2022/.test(evo), 'com a data da última vez em que foi medido');
+    ok(/mais 2 que você já mediu antes e não constam desta coleta/.test(evo),
+       'a legenda da tabela conta quantos exames entraram por essa porta');
+    const ordemEvo = await p.locator('table.evo').first()
+      .locator('tbody tr:not(.cat) td:first-child').allTextContents();
+    ok(/^Ferritina\b/.test(ordemEvo[ordemEvo.length-1].trim()),
+       'o que não foi medido hoje fica no fim, não no meio dos resultados de hoje',
+       ordemEvo[ordemEvo.length-1]);
+
+    /* O colesterol também não foi medido hoje, mas a última medida estava dentro da
+       faixa: consta do histórico, na lista ao pé da tabela, sem roubar a linha de
+       quem tem resultado de hoje. */
+    ok(!/Colesterol total/.test(await p.locator('table.evo tbody').first().textContent()),
+       'exame com última medida normal não ocupa linha na tabela principal');
+    const guardados = await p.locator('details.guardados').textContent();
+    ok(/Colesterol total/.test(guardados) && /última em 15\/01\/2022/.test(guardados),
+       'ele consta da lista guardada, com a última medida e a data');
+    ok(!(await p.locator('details.guardados').evaluate(n => n.open)),
+       'essa lista começa fechada');
 
     /* e abrindo a coleta antiga, quando ela ERA o presente, o achado existe */
     await abrirColeta(p, 4);

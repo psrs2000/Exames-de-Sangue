@@ -1,343 +1,373 @@
 {
- "versao": 1,
- "app": "analisador-exames-de-sangue",
- "gerado_em": "2024-01-24T10:00:00.000Z",
- "exames": [
-  {
-   "data": "2021-01-10",
-   "salvo_em": "2021-01-10T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
+  "versao": 1,
+  "app": "analisador-exames-de-sangue",
+  "gerado_em": "2024-01-24T10:00:00.000Z",
+  "exames": [
+    {
+      "data": "2021-01-10",
+      "salvo_em": "2021-01-10T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "ferritina": {
+          "v": 8.0,
+          "un": "ng/mL",
+          "ref": [
+            15,
+            150
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "colesterol_total": {
+          "v": 180.0,
+          "un": "mg/dL",
+          "ref": [
+            0,
+            190
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
     },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
+    {
+      "data": "2021-07-12",
+      "salvo_em": "2021-07-12T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "ferritina": {
+          "v": 9.0,
+          "un": "ng/mL",
+          "ref": [
+            15,
+            150
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "colesterol_total": {
+          "v": 180.0,
+          "un": "mg/dL",
+          "ref": [
+            0,
+            190
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
     },
-    "ferritina": {
-     "v": 8.0,
-     "un": "ng/mL",
-     "ref": [
-      15,
-      150
-     ],
-     "refLab": false,
-     "origem": "manual"
+    {
+      "data": "2022-01-15",
+      "salvo_em": "2022-01-15T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "ferritina": {
+          "v": 10.0,
+          "un": "ng/mL",
+          "ref": [
+            15,
+            150
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "colesterol_total": {
+          "v": 180.0,
+          "un": "mg/dL",
+          "ref": [
+            0,
+            190
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
+    },
+    {
+      "data": "2022-07-18",
+      "salvo_em": "2022-07-18T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "hemoglobina": {
+          "v": 11.4,
+          "un": "g/dL",
+          "ref": [
+            12,
+            15.5
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
+    },
+    {
+      "data": "2023-01-20",
+      "salvo_em": "2023-01-20T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "hemoglobina": {
+          "v": 11.3,
+          "un": "g/dL",
+          "ref": [
+            12,
+            15.5
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
+    },
+    {
+      "data": "2023-07-22",
+      "salvo_em": "2023-07-22T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "hemoglobina": {
+          "v": 11.2,
+          "un": "g/dL",
+          "ref": [
+            12,
+            15.5
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
+    },
+    {
+      "data": "2024-01-24",
+      "salvo_em": "2024-01-24T10:00:00.000Z",
+      "perfil": {
+        "sexo": "F",
+        "idade": 40,
+        "peso": 62,
+        "altura": 165,
+        "cintura": 78,
+        "pas": 118,
+        "pad": 76,
+        "jejum": 12,
+        "gestante": false,
+        "atleta": false
+      },
+      "valores": {
+        "glicose": {
+          "v": 88,
+          "un": "mg/dL",
+          "ref": [
+            70,
+            99
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "creatinina": {
+          "v": 0.8,
+          "un": "mg/dL",
+          "ref": [
+            0.5,
+            0.9
+          ],
+          "refLab": false,
+          "origem": "manual"
+        },
+        "hemoglobina": {
+          "v": 11.1,
+          "un": "g/dL",
+          "ref": [
+            12,
+            15.5
+          ],
+          "refLab": false,
+          "origem": "manual"
+        }
+      }
     }
-   }
-  },
-  {
-   "data": "2021-07-12",
-   "salvo_em": "2021-07-12T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "ferritina": {
-     "v": 9.0,
-     "un": "ng/mL",
-     "ref": [
-      15,
-      150
-     ],
-     "refLab": false,
-     "origem": "manual"
-    }
-   }
-  },
-  {
-   "data": "2022-01-15",
-   "salvo_em": "2022-01-15T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "ferritina": {
-     "v": 10.0,
-     "un": "ng/mL",
-     "ref": [
-      15,
-      150
-     ],
-     "refLab": false,
-     "origem": "manual"
-    }
-   }
-  },
-  {
-   "data": "2022-07-18",
-   "salvo_em": "2022-07-18T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "hemoglobina": {
-     "v": 11.4,
-     "un": "g/dL",
-     "ref": [
-      12,
-      15.5
-     ],
-     "refLab": false,
-     "origem": "manual"
-    }
-   }
-  },
-  {
-   "data": "2023-01-20",
-   "salvo_em": "2023-01-20T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "hemoglobina": {
-     "v": 11.3,
-     "un": "g/dL",
-     "ref": [
-      12,
-      15.5
-     ],
-     "refLab": false,
-     "origem": "manual"
-    }
-   }
-  },
-  {
-   "data": "2023-07-22",
-   "salvo_em": "2023-07-22T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "hemoglobina": {
-     "v": 11.2,
-     "un": "g/dL",
-     "ref": [
-      12,
-      15.5
-     ],
-     "refLab": false,
-     "origem": "manual"
-    }
-   }
-  },
-  {
-   "data": "2024-01-24",
-   "salvo_em": "2024-01-24T10:00:00.000Z",
-   "perfil": {
-    "sexo": "F",
-    "idade": 40,
-    "peso": 62,
-    "altura": 165,
-    "cintura": 78,
-    "pas": 118,
-    "pad": 76,
-    "jejum": 12,
-    "gestante": false,
-    "atleta": false
-   },
-   "valores": {
-    "glicose": {
-     "v": 88,
-     "un": "mg/dL",
-     "ref": [
-      70,
-      99
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "creatinina": {
-     "v": 0.8,
-     "un": "mg/dL",
-     "ref": [
-      0.5,
-      0.9
-     ],
-     "refLab": false,
-     "origem": "manual"
-    },
-    "hemoglobina": {
-     "v": 11.1,
-     "un": "g/dL",
-     "ref": [
-      12,
-      15.5
-     ],
-     "refLab": false,
-     "origem": "manual"
-    }
-   }
-  }
- ]
+  ]
 }
