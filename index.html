@@ -471,6 +471,21 @@ const ANALYTES = [
  simples:'Participam de reações alérgicas; são poucos no sangue.',tecnico:'Basofilia persistente exige descartar síndromes mieloproliferativas.',
  alto:'Alergias e, se persistente, investigação hematológica.',baixo:'Sem significado clínico.'},
 
+{id:'eosinofilos_abs',nome:'Eosinófilos (absoluto)',cat:'hemograma',un:'/mm³',dec:0,
+ ali:['eosinofilos absolutos','eosinofilos (absoluto)'],ref:[20,500],conv:{'10^3/ul':1000,'mil/mm3':1000},
+ simples:'A contagem de eosinófilos em número, não em porcentagem.',
+ tecnico:'Acima de 500/mm³ caracteriza eosinofilia: alergia, parasitose, fármacos e, menos comum, doenças hematológicas.',
+ alto:'Eosinofilia — investigar alergia, parasitose e medicamentos.',baixo:'Sem significado clínico.'},
+{id:'basofilos_abs',nome:'Basófilos (absoluto)',cat:'hemograma',un:'/mm³',dec:0,
+ ali:['basofilos absolutos','basofilos (absoluto)'],ref:[null,200],conv:{'10^3/ul':1000,'mil/mm3':1000},
+ simples:'A contagem de basófilos em número.',
+ tecnico:'Basofilia persistente é incomum e levanta suspeita de neoplasia mieloproliferativa.',
+ alto:'Se persistente, merece avaliação hematológica.',baixo:'Sem significado clínico.'},
+{id:'monocitos_abs',nome:'Monócitos (absoluto)',cat:'hemograma',un:'/mm³',dec:0,
+ ali:['monocitos absolutos','monocitos (absoluto)'],ref:[200,1000],conv:{'10^3/ul':1000,'mil/mm3':1000},
+ simples:'A contagem de monócitos em número.',
+ tecnico:'Monocitose acompanha infecções crônicas, doenças autoimunes e recuperação medular.',
+ alto:'Avaliar com o quadro clínico e o resto do hemograma.',baixo:'Pouco específico isoladamente.'},
 {id:'plaquetas',nome:'Plaquetas',cat:'hemograma',un:'/mm³',dec:0,ali:['plaquetas','contagem de plaquetas','plt'],
  ref:[150000,450000],crit:[50000,1000000],
  conv:{'10^3/ul':1000,'mil/mm3':1000,'milhares/mm3':1000,'10^9/l':1000},
@@ -521,6 +536,26 @@ const ANALYTES = [
  alto:'Entre 100 e 125 indica pré-diabetes; a partir de 126 (confirmado) indica diabetes.',
  baixo:'Hipoglicemia — pode causar tremor, suor e fraqueza; investigar se houver sintomas.'},
 
+/* Exames "irmãos" que o leitor confundia: o nome curto casava primeiro e o
+   valor do parente virava o do exame principal. Cadastrar o parente resolve
+   sozinho, porque o índice de sinônimos casa sempre o mais LONGO primeiro. */
+{id:'glicose_pos',nome:'Glicose pós-prandial',cat:'metabolico',un:'mg/dL',dec:0,
+ ali:['glicose post prandial','glicose pos prandial','glicemia pos prandial','glicose 2 horas','glicemia 2 horas'],
+ ref:[null,140],conv:{'mmol/l':18},
+ simples:'Açúcar no sangue medido depois de comer, não em jejum.',
+ tecnico:'Duas horas após sobrecarga ou refeição: abaixo de 140 normal, 140–199 tolerância diminuída, 200 ou mais critério para diabetes.',
+ alto:'Avaliar junto da glicemia de jejum e da hemoglobina glicada.',
+ baixo:'Pode ocorrer em hipoglicemia reativa; avaliar com sintomas.'},
+{id:'insulina_pos',nome:'Insulina pós-prandial',cat:'metabolico',un:'µU/mL',dec:2,
+ ali:['insulina post prandial','insulina pos prandial'],ref:null,
+ simples:'Insulina medida depois de comer, não em jejum.',
+ tecnico:'Não há faixa de consenso: o valor sobe muito após a refeição e depende do estímulo. Respostas muito altas acompanham resistência à insulina, mas a leitura é feita com a glicemia do mesmo momento.',
+ alto:'Interpretar junto da glicose do mesmo horário.',baixo:'Interpretar no conjunto.'},
+{id:'relacao_insulina_glicose',nome:'Relação insulina/glicose',cat:'metabolico',un:'',dec:3,
+ ali:['relacao insulina/glicose','relacao insulina glicose','indice insulina/glicose'],ref:null,
+ simples:'Índice antigo que compara insulina e açúcar no mesmo momento.',
+ tecnico:'Índice legado, sem faixa de consenso e sensível ao método da insulina. O HOMA-IR, que o app calcula, é o indicador usado hoje para resistência à insulina.',
+ alto:'Leia pelo HOMA-IR, que é o índice em uso.',baixo:'Pouco informativo isoladamente.'},
 {id:'hba1c',nome:'Hemoglobina glicada (HbA1c)',cat:'metabolico',un:'%',dec:1,
  ali:['hemoglobina glicada (a1c)','hemoglobina glicada','hemoglobina glicosilada','hba1c','hb glicada','a1c'],ref:[null,5.7],crit:[null,10],
  simples:'Mostra a média do açúcar no sangue dos últimos 2 a 3 meses.',
@@ -661,6 +696,13 @@ const ANALYTES = [
  alto:'Costuma ser suplementação; se não houver suplemento, vale investigar.',
  baixo:'Pode causar anemia, formigamento, perda de memória. Comum em veganos, após bariátrica e em uso prolongado de metformina ou omeprazol.'},
 
+{id:'calcitriol',nome:'Vitamina D ativa (calcitriol)',cat:'vitaminas',un:'pg/mL',dec:1,
+ ali:['1,25(oh) vitamina d','1,25 (oh) vitamina d','1,25 di-hidroxi vitamina d','1,25 dihidroxivitamina d','calcitriol'],
+ ref:[19.9,79.3],
+ simples:'A forma ativa da vitamina D. NÃO é a que se usa para saber se você tem vitamina D suficiente.',
+ tecnico:'O estoque corporal é avaliado pela 25-OH (calcidiol). O calcitriol é pedido em hipercalcemia, doença granulomatosa e doença renal — e pode estar normal ou alto mesmo com deficiência de 25-OH, por estímulo do PTH.',
+ alto:'Avaliar com cálcio e PTH; sobe em sarcoidose e outras doenças granulomatosas.',
+ baixo:'Aparece na doença renal crônica avançada.'},
 {id:'acido_folico',nome:'Ácido fólico',cat:'vitaminas',un:'ng/mL',dec:1,ali:['acido folico','folato','vitamina b9'],ref:[3,17],
  simples:'Vitamina importante para a produção do sangue e, na gravidez, para a formação do bebê.',
  tecnico:'Deficiência isolada é rara pós-fortificação da farinha; corrigir sempre B12 antes para não mascarar neuropatia.',
@@ -701,6 +743,12 @@ const ANALYTES = [
  simples:'Mineral essencial para o ritmo do coração.',tecnico:'Descartar hemólise da amostra em hipercalemia inesperada. Valores extremos são emergência.',
  alto:'Pode afetar o coração — atenção com doença renal e alguns remédios de pressão.',
  baixo:'Causa fraqueza e cãibras; comum com diuréticos, vômitos e diarreia.'},
+{id:'cloreto',nome:'Cloreto',cat:'minerais',un:'mEq/L',dec:0,
+ ali:['cloretos','cloreto'],ref:[98,107],
+ simples:'Mineral que acompanha o sódio no equilíbrio de líquidos do corpo.',
+ tecnico:'Útil no cálculo do ânion gap junto de sódio e bicarbonato; acompanha o sódio na maioria dos distúrbios.',
+ alto:'Costuma acompanhar desidratação ou acidose metabólica hiperclorêmica.',
+ baixo:'Acompanha vômitos, diuréticos e alcalose metabólica.'},
 {id:'fosforo',nome:'Fósforo',cat:'minerais',un:'mg/dL',dec:1,ali:['fosforo','fosfato'],ref:[2.5,4.5],
  simples:'Mineral que trabalha junto com o cálcio nos ossos.',tecnico:'Sobe na doença renal crônica avançada; cai em hiperparatireoidismo e refeeding.',
  alto:'Frequente na doença renal.',baixo:'Falta de vitamina D, alcoolismo, uso de antiácidos.'},
@@ -897,6 +945,19 @@ const ANALYTES = [
  tecnico:'Colher entre 7h e 10h, em jejum; confirmar valor baixo em segunda amostra com SHBG.',
  alto:'Em mulheres, pode estar ligado a ovários policísticos; em homens, geralmente por uso de hormônio.',
  baixo:'Em homens, pode causar cansaço, queda de libido e perda de massa muscular.'},
+{id:'testosterona_livre',nome:'Testosterona livre',cat:'hormonios',un:'ng/dL',dec:2,
+ ali:['testosterona livre'],ref:null,
+ simples:'A parte da testosterona que circula solta, disponível para o corpo usar.',
+ tecnico:'Unidade e faixa variam muito com o método (diálise de equilíbrio, cálculo por Vermeulen ou dosagem direta), e os valores não são intercambiáveis entre laboratórios — a faixa do próprio laudo é a que vale. Preferir o cálculo a partir de testosterona total e SHBG.',
+ alto:'Interpretar com a testosterona total e a SHBG, pela faixa do próprio laboratório.',
+ baixo:'Mesma ressalva: depende do método.'},
+{id:'shbg',nome:'SHBG',cat:'hormonios',un:'nmol/L',dec:1,
+ ali:['globulina ligadora de hormonios sexuais','globulina transportadora de hormonios sexuais','shbg'],
+ ref:{F:[18,114],M:[10,57]},
+ simples:'Proteína que carrega os hormônios sexuais no sangue e controla quanto deles fica disponível.',
+ tecnico:'Cai na resistência à insulina, obesidade e hipotireoidismo; sobe com estrogênio, gestação, hipertireoidismo e hepatopatia. É o que permite calcular a testosterona livre a partir da total.',
+ alto:'Reduz a fração livre de testosterona; avaliar com a total.',
+ baixo:'Aumenta a fração livre e costuma acompanhar resistência à insulina.'},
 {id:'homocisteina',nome:'Homocisteína',cat:'metabolico',un:'µmol/L',dec:1,ali:['homocisteina'],ref:[5,15],
  simples:'Substância que sobe quando faltam vitaminas do complexo B.',tecnico:'Marcador funcional de B12/folato e fator de risco vascular independente.',
  alto:'Sugere falta de B12, B6 ou folato; associa-se a risco cardiovascular.',baixo:'Sem significado clínico.'}
@@ -992,8 +1053,13 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 /* "4.430.000" -> 4430000 ; "12,3" -> 12.3 ; "1.05" -> 1.05 */
 function parseNum(tok){
   tok = tok.trim();
-  if (/^-?\d{1,3}(\.\d{3})+$/.test(tok)) return parseFloat(tok.replace(/\./g,''));
-  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(tok)) return parseFloat(tok.replace(/\./g,'').replace(',','.'));
+  /* separador de milhar nunca começa com zero: "0.104" é um décimo, não 104.
+     Era assim que a relação insulina/glicose de 0,104 virava uma glicemia. */
+  const milhar = /^-?0?\d{0,2}$/;
+  const grupo1 = (tok.match(/^-?(\d{1,3})\./) || [])[1];
+  const ehMilhar = grupo1 != null && !/^0\d*$/.test(grupo1);
+  if (ehMilhar && /^-?\d{1,3}(\.\d{3})+$/.test(tok)) return parseFloat(tok.replace(/\./g,''));
+  if (ehMilhar && /^-?\d{1,3}(\.\d{3})+,\d+$/.test(tok)) return parseFloat(tok.replace(/\./g,'').replace(',','.'));
   if (tok.includes(',')) return parseFloat(tok.replace(/\./g,'').replace(',','.'));
   return parseFloat(tok);
 }

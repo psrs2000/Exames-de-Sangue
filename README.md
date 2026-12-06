@@ -123,6 +123,12 @@ imagem, o extrator externo devolve um arquivo vazio, como o leitor interno.
   originaram** — Castelli ao lado do LDL, De Ritis ao lado das enzimas do fígado, ureia/creatinina
   ao lado da creatinina. Os que viram exame (LDL de Friedewald, TFG, HOMA-IR, não-HDL, saturação
   de transferrina) entram como resultado, marcados como calculados, e não são repetidos.
+- **Exames irmãos cadastrados de propósito**: glicose e insulina pós-prandiais, calcitriol
+  (a vitamina D ativa), testosterona livre, SHBG, relação insulina/glicose, cloreto e os
+  absolutos de eosinófilos, basófilos e monócitos. Vários existem para que o exame principal
+  não receba o valor do parente: `GLICOSE POST PRANDIAL 108` era lido como glicemia de jejum,
+  e `1,25(OH) VITAMINA D (CALCITRIOL)` como vitamina D. Com o parente cadastrado, o índice de
+  sinônimos resolve sozinho, porque casa sempre o nome mais longo.
 - **Cobre sérico, vitamina C e nitrogênio ureico (BUN)**. O BUN mede a mesma coisa que a
   ureia noutra escala (ureia = BUN × 2,14) e alguns laudos trazem os dois lado a lado —
   confundir um pelo outro subestima a ureia em mais da metade, e há uma regra de coerência
@@ -306,7 +312,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 244 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 254 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |

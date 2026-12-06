@@ -354,6 +354,48 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2c-sexies. exames irmãos ----------
+     Um laudo traz "GLICOSE POST PRANDIAL" e "GLICOSE (BASAL)" no mesmo arquivo.
+     O nome curto casava primeiro e o valor do parente virava o do exame
+     principal. Cadastrar o parente resolve sozinho, porque o índice de
+     sinônimos casa sempre o MAIS LONGO. Os três casos abaixo vieram de um
+     documento de histórico conferido contra os PDFs originais. */
+  console.log('\n\x1b[1mExames irmãos: pós-prandial, calcitriol, insulina basal\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const ler = ls => {
+        const {found} = window.EXAMES.extractFromLines(ls.map(raw=>({raw})), 'F');
+        return Object.fromEntries(Object.entries(found).map(([k,x]) => [k, x.value]));
+      };
+      return {
+        glic: ler(['GLICOSE POST PRANDIAL                 108  mg/dL',
+                   'GLICOSE (BASAL)                        93  mg/dL']),
+        ins:  ler(['INSULINA PÓS PRANDIAL               51.17  mUI/mL',
+                   'INSULINA BASAL                       9.63  µUI/mL']),
+        vitd: ler(['1,25(OH) VITAMINA D (CALCITRIOL)     93,0  pg/mL',
+                   '25,0H VITAMINA D (CALCIDIOL)         38.9  ng/mL']),
+        /* "0.104" é um décimo, não cento e quatro: separador de milhar
+           nunca começa com zero */
+        razao: ler(['RELAÇAO INSULINA/GLICOSE            0.104  %']),
+        /* e o milhar de verdade continua funcionando */
+        milhar: ler(['Plaquetas: 205.000 /mm3', 'Global de leucócitos: 6.240 /mm3'])
+      };
+    });
+    igual(r.glic.glicose, 93, 'glicemia de jejum não vem da pós-prandial');
+    igual(r.glic.glicose_pos, 108, 'a pós-prandial é registrada como ela mesma');
+    perto(r.ins.insulina, 9.63, 0.001, 'insulina basal não vem da pós-prandial');
+    perto(r.ins.insulina_pos, 51.17, 0.001, 'insulina pós-prandial registrada à parte');
+    perto(r.vitd.vitamina_d, 38.9, 0.01, 'vitamina D é o calcidiol, não o calcitriol');
+    perto(r.vitd.calcitriol, 93, 0.01, 'calcitriol registrado como ele mesmo');
+    igual(r.razao.glicose ?? null, null, '"Relação insulina/glicose" não vira glicose');
+    perto(r.razao.relacao_insulina_glicose, 0.104, 0.0001, '0.104 é um décimo, não 104');
+    igual(r.milhar.plaquetas, 205000, 'separador de milhar de verdade continua valendo');
+    igual(r.milhar.leucocitos, 6240, 'leucócitos 6.240 continuam seis mil');
+    await ctx.close();
+  }
+
   /* ---------- 2c-quinquies. urina não é sangue, e BUN não é ureia ---------- */
   console.log('\n\x1b[1mCobre, vitamina C, BUN — e o que não é sangue\x1b[0m');
   {
