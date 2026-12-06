@@ -438,6 +438,37 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 5a-quater. faixa do laboratório escrita com hífen ----------
+     Um laboratório põe a faixa entre parênteses, na linha do método, sem
+     nenhuma palavra que a anuncie: "( 8 ng/mL - 252 ng/mL )". O hífen sozinho
+     seria perigoso — data, registro do farmacêutico e página de citação também
+     têm hífen entre números —, então a unidade tem de aparecer nos DOIS lados. */
+  console.log('\n\x1b[1mFaixa do laboratório escrita com hífen\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const f = linha => window.EXAMES.labRangeFrom([linha], 'F');
+      return {
+        ferritina: f('imunoensaio enzimatico (crpg) ( 8 ng/ml - 252 ng/ml )'),
+        t4:        f('quimioluminescencia automatica ( 0.79 ng/dl - 1.86 ng/dl )'),
+        b12:       f('eletroquimioluminescencia ( 180 pg/ml - 914 pg/ml )'),
+        registro:  f('liberado com senha eletronica por : dr. fulano / crfes-3049'),
+        citacao:   f('int. jnl. lab. hem. 2015, 37, 287-303.'),
+        data:      f('exame sangue 04-10-11 material sangue'),
+        semUnidade:f('resultado ( 8 - 252 )')
+      };
+    });
+    igual(r.ferritina, [8,252], 'faixa com hífen e unidade repetida');
+    igual(r.t4, [0.79,1.86], 'faixa com hífen e decimais com ponto');
+    igual(r.b12, [180,914], 'faixa com hífen em pg/mL');
+    igual(r.registro, null, 'registro profissional (CRFES-3049) não é faixa');
+    igual(r.citacao, null, 'páginas de citação (287-303) não são faixa');
+    igual(r.data, null, 'data com hífen (04-10-11) não é faixa');
+    igual(r.semUnidade, null, 'sem unidade dos dois lados, o hífen não vale');
+    await ctx.close();
+  }
+
   /* ---------- 5a-ter. duas colunas numéricas encostadas ----------
      O hemograma deste laboratório imprime percentual e absoluto lado a lado.
      Como a unidade aceita dígitos (precisa, para "10^6/uL"), ela engolia o

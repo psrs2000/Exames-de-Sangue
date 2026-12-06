@@ -1055,7 +1055,13 @@ function segmentValue(a, seg, soComUnidade){
 }
 
 /* Faixas declaradas pelo próprio laboratório dentro do bloco do exame. */
+/* "( 8 ng/mL - 252 ng/mL )": faixa escrita com hífen, sem nenhuma palavra que
+   a anuncie. Exigir a MESMA unidade dos dois lados é o que separa isto de data
+   (04-10-11), registro profissional (CRFES-3049) e página de citação (287-303). */
+const RE_FAIXA_HIFEN = /(-?\d[\d.,]*)\s*([a-zµμ%][\w\/^²³.%]*)\s*[-–]\s*(-?\d[\d.,]*)\s*\2\b/;
+
 const RANGE_PATTERNS = [
+  {re:RE_FAIXA_HIFEN, kind:'hifen'},
   {re:/(?:de\s*)?(-?\d[\d.,]*)\s*(?:a|e)\s*(-?\d[\d.,]*)/, kind:'both'},
   {re:/(?:inferior|menor|abaixo)\s*(?:ou\s*igual\s*)?(?:a|que|de)\s*(-?\d[\d.,]*)/, kind:'max'},
   {re:/(?:superior|maior|acima)\s*(?:ou\s*igual\s*)?(?:a|que|de)\s*(-?\d[\d.,]*)/, kind:'min'}
@@ -1074,7 +1080,8 @@ function labRangeFrom(blockLines, sex){
     if (/adulto/.test(ln)) secaoPediatrica = false;
     else if (/(crianc|adolescent|pediatric|recem|neonat|gestante)/.test(ln)) secaoPediatrica = true;
     if (secaoPediatrica || PEDIATRIC.test(ln)) continue;
-    if (!/referenci|inferior|superior|maior|menor|acima|abaixo|adulto|\d\s*a\s*\d/.test(ln)) continue;
+    if (!/referenci|inferior|superior|maior|menor|acima|abaixo|adulto|\d\s*a\s*\d/.test(ln)
+        && !RE_FAIXA_HIFEN.test(ln)) continue;
     const ranges = [];
     let rest = ln;
     for (let guard=0; guard<3 && rest; guard++){
@@ -1086,8 +1093,10 @@ function labRangeFrom(blockLines, sex){
       if (!best) break;
       const depois = rest.slice(best.m.index + best.m[0].length);
       if (/^\s*(anos?|meses|dias|horas)/.test(depois)){ rest = depois; continue; } /* é idade, não resultado */
-      const a = parseNum(best.m[1]), b = best.kind === 'both' ? parseNum(best.m[2]) : null;
-      if (best.kind === 'both') ranges.push([a,b]);
+      const a = parseNum(best.m[1]);
+      const b = best.kind === 'both' ? parseNum(best.m[2])
+              : best.kind === 'hifen' ? parseNum(best.m[3]) : null;
+      if (best.kind === 'both' || best.kind === 'hifen') ranges.push([a,b]);
       else if (best.kind === 'max') ranges.push([null,a]);
       else ranges.push([a,null]);
       rest = rest.slice(best.m.index + best.m[0].length);
