@@ -18,7 +18,8 @@ ou em **linguagem técnica**, alternável com um clique.
 Abra o `index.html` no navegador (duplo clique já funciona) ou publique a pasta como
 site estático. Não há build, dependências de projeto nem servidor.
 
-1. **Envie o PDF** do laudo (ou clique em *Ver exemplo*, ou digite os valores à mão).
+1. **Envie o laudo**: o PDF, um arquivo `.txt` já extraído, ou o texto colado no botão
+   *📋 Colar texto* (ou clique em *Ver exemplo*, ou digite os valores à mão).
 2. **Confira os valores** lidos e complete seu perfil: sexo, idade, peso, altura,
    circunferência abdominal, pressão arterial, horas de jejum, gestação, atleta.
 3. **Analise** e leia o relatório, alternando entre *Explicação simples* e *Técnico*.
@@ -73,6 +74,22 @@ Abra o endereço no Safari → **Compartilhar → Adicionar à Tela de Início**
 
 O histórico do celular é separado do histórico do computador: cada navegador guarda o seu. Para
 levar um para o outro, use *Baixar histórico* e *Importar histórico*.
+
+## Laudo em texto, quando o PDF resiste
+
+Além do PDF, o app aceita **arquivo `.txt`** e **texto colado**. As três entradas caem no
+mesmo lugar: o app sempre trabalhou sobre *linhas de texto*, e o PDF é só uma das origens.
+
+Isso **não** existe por ser mais preciso. Medido nos mesmos 24 laudos reais, o texto extraído
+por fora (PDF24) empata com o leitor interno em tudo — data da coleta (22/22 nos dois), faixas
+do laboratório (222 nos dois), perfil, incoerências. Existe como **saída de emergência**: se um
+laudo novo derrotar o leitor, dá para extrair o texto por fora e seguir.
+
+Uma regra ao colar: **não reorganize o texto**. A quebra de linha original é o que mantém o
+resultado e a sua faixa de referência na mesma linha; junte-as e o app perde a associação.
+
+Vale avisar que extrair texto por fora **não resolve laudo escaneado**: num PDF que é só
+imagem, o extrator externo devolve um arquivo vazio, como o leitor interno.
 
 ## O que ele faz
 
@@ -257,7 +274,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 188 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 201 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |

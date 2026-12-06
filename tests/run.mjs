@@ -250,6 +250,56 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2d. texto por fora: arquivo .txt e texto colado ----------
+     Medido em 24 laudos reais, o texto extraído por fora empata com o leitor
+     interno. As duas portas existem como saída quando um laudo resiste ao
+     leitor, e precisam chegar ao MESMO resultado que o PDF chegaria. */
+  console.log('\n\x1b[1mLaudo em texto: arquivo .txt e texto colado\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const esperado = {glicose:95, hemoglobina:12.6, plaquetas:275000, tsh:2.4, hdl:51};
+
+    await p.setInputFiles('#file', path.join(fixtures, 'laudo-texto.txt'));
+    await p.waitForSelector('#card-values:not(.hidden)', {timeout:30000});
+    const viaArquivo = await p.evaluate(() => ({
+      data: document.querySelector('#coleta').value,
+      sexo: document.querySelector('#sex').value,
+      idade: +document.querySelector('#age').value,
+      valores: {...window.EXAMES.state.values},
+      faixas: {...window.EXAMES.state.labRefs}
+    }));
+    igual(viaArquivo.data, '2025-03-05', 'arquivo .txt: data da coleta');
+    igual(viaArquivo.sexo, 'F', 'arquivo .txt: sexo do cabeçalho');
+    igual(viaArquivo.idade, 40, 'arquivo .txt: idade calculada do nascimento');
+    for (const [id,v] of Object.entries(esperado))
+      igual(viaArquivo.valores[id], v, `arquivo .txt: ${id}`);
+    igual(viaArquivo.faixas.hemoglobina, [12,16], 'arquivo .txt: faixa do laboratório na coluna à direita');
+
+    /* a mesma coisa colada na caixa tem de dar exatamente o mesmo */
+    const texto = fs.readFileSync(path.join(fixtures, 'laudo-texto.txt'), 'utf8');
+    const p2 = await novaPagina(ctx, erros);
+    await p2.click('#btn-colar');
+    await p2.fill('#texto-colado', texto);
+    await p2.click('#btn-ler-colado');
+    await p2.waitForSelector('#card-values:not(.hidden)', {timeout:30000});
+    const viaColagem = await p2.evaluate(() => ({
+      data: document.querySelector('#coleta').value,
+      valores: {...window.EXAMES.state.values},
+      faixas: {...window.EXAMES.state.labRefs}
+    }));
+    igual(viaColagem.data, viaArquivo.data, 'texto colado: mesma data do arquivo');
+    igual(viaColagem.valores, viaArquivo.valores, 'texto colado: mesmos valores do arquivo');
+    igual(viaColagem.faixas, viaArquivo.faixas, 'texto colado: mesmas faixas do arquivo');
+
+    /* colar nada não pode abrir análise nenhuma */
+    const p3 = await novaPagina(ctx, erros);
+    await p3.click('#btn-colar');
+    await p3.click('#btn-ler-colado');
+    ok(await p3.locator('#card-values').isHidden(), 'colar vazio não abre a conferência');
+    await ctx.close();
+  }
+
   /* ---------- 3. casos clínicos sintéticos ---------- */
   console.log('\n\x1b[1mCasos clínicos sintéticos (perfis que o autor do app não tem)\x1b[0m');
   for (const arquivo of fs.readdirSync(path.join(fixtures, 'casos')).sort()){

@@ -1,0 +1,20 @@
+LABORATÓRIO EXTRAÍDO POR FORA — Rua D, 40 — Vila Velha/ES
+Paciente: TESTE DE REGRESSÃO
+Nascimento/Sexo: 02/04/1984 / F
+Data da coleta: 05/03/2025
+
+HEMOGRAMA
+Hemácias: 4,39 milhões/mm3        3,80 a 5,20 milhões/mm3
+Hemoglobina: 12,6 g/dL            12,0 a 16,0 g/dL
+Hematócrito: 38,0 %               35,0 a 47,0 %
+VCM: 86,6 fL                      80,0 a 100,0 fL
+Leucócitos: 7.270 /mm3            4.000 a 11.000 /mm3
+Plaquetas: 275.000 /mm3           150.000 a 450.000 /mm3
+
+BIOQUÍMICA
+Glicose em jejum: 95 mg/dL        70 a 99 mg/dL
+Colesterol total: 190 mg/dL       até 190 mg/dL
+Colesterol HDL: 51 mg/dL          superior a 40 mg/dL
+Triglicerídeos: 112 mg/dL         até 150 mg/dL
+Creatinina: 0,78 mg/dL            0,50 a 0,90 mg/dL
+TSH: 2,40 µUI/mL                  0,40 a 4,30 µUI/mL

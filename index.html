@@ -234,17 +234,31 @@ details.recolhivel>summary .conta{margin-left:auto;font-size:.75rem;font-weight:
 </div>
 
 <section class="card noprint" id="card-upload">
-  <h2><span class="step">1</span> Envie o laudo em PDF</h2>
-  <div id="drop" tabindex="0" role="button" aria-label="Selecionar arquivo PDF do exame">
+  <h2><span class="step">1</span> Envie o laudo</h2>
+  <div id="drop" tabindex="0" role="button" aria-label="Selecionar o arquivo do exame">
     <div class="big" aria-hidden="true">📄</div>
     <p><b>Clique aqui</b> ou arraste o PDF do exame</p>
-    <p class="muted"><small>O arquivo não sai do seu computador — nada é enviado para servidores.</small></p>
+    <p class="muted"><small>Também aceita <b>.txt</b>, se você já extraiu o texto por fora.
+      O arquivo não sai do seu computador — nada é enviado para servidores.</small></p>
   </div>
-  <input type="file" id="file" accept="application/pdf,.pdf" class="hidden">
+  <input type="file" id="file" accept="application/pdf,.pdf,text/plain,.txt" class="hidden">
   <div class="row" style="margin-top:12px">
     <button class="btn" id="btn-demo" type="button">Ver exemplo</button>
+    <button class="btn" id="btn-colar" type="button">📋 Colar texto</button>
     <button class="btn" id="btn-manual" type="button">Digitar valores sem PDF</button>
     <button class="btn" id="btn-hist-importar2" type="button">⬆️ Importar histórico</button>
+  </div>
+  <div id="painel-colar" class="hidden" style="margin-top:12px">
+    <p class="muted"><small>Cole aqui o texto do laudo, como ele saiu do extrator. <b>Não reorganize nada:</b>
+      a quebra de linha original é o que mantém as colunas de resultado e de referência juntas.</small></p>
+    <textarea id="texto-colado" rows="8" spellcheck="false"
+      style="width:100%;font-family:var(--mono);font-size:.82rem;padding:8px;border-radius:8px;
+             border:1px solid var(--border);background:var(--surface-2);color:inherit"
+      placeholder="HEMOGRAMA&#10;Hemoglobina: 13,2 g/dL   12,0 a 16,0&#10;..."></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn primary" id="btn-ler-colado" type="button">Ler este texto</button>
+      <button class="btn" id="btn-fechar-colar" type="button">Fechar</button>
+    </div>
   </div>
   <div id="status"></div>
 </section>
@@ -2375,56 +2389,95 @@ function baixarJson(vals, st, derived, patterns, ctx, sugestoes){
 }
 
 /* ---------- 9. Entrada de arquivo --------------------------------------- */
-async function handleFile(file){
-  if (!file) return;
-  if (!/pdf$/i.test(file.name) && file.type !== 'application/pdf'){
-    setStatus('Esse arquivo não parece ser um PDF. Envie o laudo em PDF ou digite os valores manualmente.','err'); return;
-  }
-  /* limpa a tela antes de ler: com o auto-retomar, um exame anterior pode estar à
-     mostra, e valores velhos não podem sobrar se a leitura deste PDF falhar */
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {}; state.lines = null; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null;
+/* Três portas para a mesma casa: PDF, arquivo .txt e texto colado. Tudo que
+   vem depois — data, perfil, sinônimos, faixas, coerência — é idêntico, porque
+   o app sempre trabalhou sobre LINHAS de texto; o PDF é só uma das origens.
+   Medido em 24 laudos, o texto extraído por fora empata com o leitor interno:
+   o .txt não existe aqui por ser melhor, e sim como saída quando um laudo
+   resiste ao leitor. */
+const FONTES = {
+  pdf:    {rotulo:'o PDF',    nada:'Isso acontece quando o laudo é uma imagem escaneada (sem texto) ou usa um formato incomum.'},
+  txt:    {rotulo:'o arquivo', nada:'Confira se o texto saiu completo do laudo.'},
+  colado: {rotulo:'o texto',   nada:'Confira se você colou o laudo inteiro.'}
+};
+
+function limparParaNovaLeitura(){
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {};
+  state.lines = null; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null;
   $('#card-values').classList.add('hidden');
   $('#card-report').classList.add('hidden');
-  setStatus('Lendo o PDF…<div class="bar"><i style="width:10%"></i></div>');
+}
+
+function analisarLinhas(lines, fonte){
+  const F = FONTES[fonte] || FONTES.pdf;
+  const {data: dataColeta, origem: origemData} = extrairDataColeta(lines);
+  if (dataColeta) $('#coleta').value = dataColeta;
+  const perfil = extrairPerfil(lines, dataColeta);
+  /* o que o laudo NÃO disse continua valendo o padrão do formulário, e é
+     justamente isso que precisa ficar visível: sexo e idade decidem faixas */
+  state.perfilDoLaudo = {...perfil, conflito: conflitoDePessoa(perfil, dataColeta)};
+  state.dataEstimada = origemData === 'estimada' ? dataColeta : null;
+  if (perfil.sexo) $('#sex').value = perfil.sexo;
+  if (perfil.idade) $('#age').value = perfil.idade;
+  const ctx = readCtx();
+  const {found, labRefs} = extractFromLines(lines, ctx.sex);
+  state.lines = lines; state.labRefsSex = ctx.sex; renderBio();
+  state.values = {}; state.origem = {}; state.labRefs = labRefs;
+  for (const [id,info] of Object.entries(found)){
+    state.values[id] = info.value; state.origem[id] = fonte === 'pdf' ? 'pdf' : 'texto';
+    state.linhaFonte[id] = info.line;
+  }
+  const ids = Object.keys(found);
+  if (!ids.length){
+    setStatus(`Li ${F.rotulo}, mas não reconheci nenhum exame. ${F.nada} Você pode digitar os valores manualmente.`,'warn');
+    showValuesCard(MANUAL_DEFAULT);
+    return;
+  }
+  const comRef = Object.keys(labRefs).length;
+  setStatus(`✅ Encontrei <b>${ids.length}</b> exame(s) em ${lines.length} linhas de texto` +
+    (comRef ? `, sendo ${comRef} com a faixa de referência do próprio laboratório` : '') +
+    (dataColeta ? `. Coleta de <b>${dataBR(dataColeta)}</b>` : '. Não achei a data da coleta — informe abaixo') +
+    (perfil.sexo || perfil.idade ? ` (o laudo informa ${[perfil.sexo ? (perfil.sexo === 'M' ? 'sexo masculino' : 'sexo feminino') : null,
+      perfil.idade ? perfil.idade + ' anos' : null].filter(Boolean).join(' e ')})` : '') +
+    `. Confira os valores antes de analisar.`, 'info');
+  showValuesCard(ids);
+}
+
+/* O texto vira linhas sem mais nenhum tratamento: quem extraiu já decidiu onde
+   cada linha termina, e é essa quebra que preserva as colunas do laudo. */
+const textoEmLinhas = txt => txt.replace(/\r\n?/g,'\n').split('\n')
+  .map(raw => ({page:1, raw})).filter(l => l.raw.trim());
+
+async function handleFile(file){
+  if (!file) return;
+  const ehPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+  const ehTxt = /\.(txt|text)$/i.test(file.name) || /^text\//.test(file.type);
+  if (!ehPdf && !ehTxt){
+    setStatus('Esse arquivo não é PDF nem texto. Envie o laudo em PDF, em .txt, ou digite os valores manualmente.','err');
+    return;
+  }
+  /* limpa a tela antes de ler: valores velhos não podem sobrar se esta leitura falhar */
+  limparParaNovaLeitura();
+  setStatus(ehPdf ? 'Lendo o PDF…<div class="bar"><i style="width:10%"></i></div>' : 'Lendo o texto…');
   try{
-    const lines = await pdfToLines(file, (p,total) => {
-      const bar = $('#status .bar > i'); if (bar) bar.style.width = Math.round(p/total*90)+'%';
-    });
-    const {data: dataColeta, origem: origemData} = extrairDataColeta(lines);
-    if (dataColeta) $('#coleta').value = dataColeta;
-    const perfil = extrairPerfil(lines, dataColeta);
-    /* o que o laudo NÃO disse continua valendo o padrão do formulário, e é
-       justamente isso que precisa ficar visível: sexo e idade decidem faixas */
-    state.perfilDoLaudo = {...perfil, conflito: conflitoDePessoa(perfil, dataColeta)};
-    state.dataEstimada = origemData === 'estimada' ? dataColeta : null;
-    if (perfil.sexo) $('#sex').value = perfil.sexo;
-    if (perfil.idade) $('#age').value = perfil.idade;
-    const ctx = readCtx();
-    const {found, labRefs} = extractFromLines(lines, ctx.sex);
-    state.lines = lines; state.labRefsSex = ctx.sex; renderBio();
-    state.values = {}; state.origem = {}; state.labRefs = labRefs;
-    for (const [id,info] of Object.entries(found)){
-      state.values[id] = info.value; state.origem[id] = 'pdf'; state.linhaFonte[id] = info.line;
-    }
-    const ids = Object.keys(found);
-    if (!ids.length){
-      setStatus('Li o PDF, mas não reconheci nenhum exame. Isso acontece quando o laudo é uma imagem escaneada (sem texto) ou usa um formato incomum. Você pode digitar os valores manualmente.','warn');
-      showValuesCard(MANUAL_DEFAULT);
-      return;
-    }
-    const comRef = Object.keys(labRefs).length;
-    setStatus(`✅ Encontrei <b>${ids.length}</b> exame(s) em ${lines.length} linhas de texto` +
-      (comRef ? `, sendo ${comRef} com a faixa de referência do próprio laboratório` : '') +
-      (dataColeta ? `. Coleta de <b>${dataBR(dataColeta)}</b>` : '. Não achei a data da coleta — informe abaixo') +
-      (perfil.sexo || perfil.idade ? ` (o laudo informa ${[perfil.sexo ? (perfil.sexo === 'M' ? 'sexo masculino' : 'sexo feminino') : null,
-        perfil.idade ? perfil.idade + ' anos' : null].filter(Boolean).join(' e ')})` : '') +
-      `. Confira os valores antes de analisar.`, 'info');
-    showValuesCard(ids);
+    const lines = ehPdf
+      ? await pdfToLines(file, (p,total) => {
+          const bar = $('#status .bar > i'); if (bar) bar.style.width = Math.round(p/total*90)+'%';
+        })
+      : textoEmLinhas(await file.text());
+    analisarLinhas(lines, ehPdf ? 'pdf' : 'txt');
   }catch(e){
     console.error(e);
-    setStatus('Não consegui ler esse PDF. ' + escapeHtml(e.message || '') +
+    setStatus(`Não consegui ler esse ${ehPdf ? 'PDF' : 'arquivo'}. ` + escapeHtml(e.message || '') +
       ' Você ainda pode digitar os valores manualmente.', 'err');
   }
+}
+
+function analisarTextoColado(){
+  const txt = $('#texto-colado').value;
+  if (!txt.trim()){ setStatus('Cole o texto do laudo na caixa antes de ler.','warn'); return; }
+  limparParaNovaLeitura();
+  analisarLinhas(textoEmLinhas(txt), 'colado');
 }
 
 const DEMO = {sex:'F', age:52, peso:78, altura:162, cintura:92, pas:134, pad:86, jejum:12,
@@ -3298,6 +3351,12 @@ drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){
 drop.addEventListener('drop', e => handleFile(e.dataTransfer.files[0]));
 fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
 $('#btn-demo').addEventListener('click', carregarDemo);
+$('#btn-colar').addEventListener('click', () => {
+  $('#painel-colar').classList.toggle('hidden');
+  if (!$('#painel-colar').classList.contains('hidden')) $('#texto-colado').focus();
+});
+$('#btn-fechar-colar').addEventListener('click', () => $('#painel-colar').classList.add('hidden'));
+$('#btn-ler-colado').addEventListener('click', analisarTextoColado);
 $('#btn-manual').addEventListener('click', () => {
   setStatus('Preencha os exames que você tem. Use o campo “adicionar exame” para incluir outros.','info');
   showValuesCard(MANUAL_DEFAULT);
@@ -3348,7 +3407,7 @@ $('#sex').addEventListener('change', () => { atualizarFaixasDoLab(); renderValue
 /* ganchos para testes automatizados e para auto-hospedagem do pdf.js */
 window.EXAMES = {ANALYTES, byId, extractFromLines, pdfToLines, classify, computeDerived,
                  findPatterns, sugerirExames, prioridadeDe, analyze, state, handleFile,
-                 cleanLine, segmentValue, labRangeFrom, extrairDataColeta, extrairPerfil, checarCoerencia, salvarNoHistorico,
+                 cleanLine, segmentValue, labRangeFrom, extrairDataColeta, extrairPerfil, analisarLinhas, textoEmLinhas, checarCoerencia, salvarNoHistorico,
                  carregarHistorico, baixarHistorico, importarHistorico, calcularEvolucao,
                  linhasPlanilha, paraCSV, CSV_COLUNAS,
                  analisarSerie, montarSeries, rcvDe, regressao};
