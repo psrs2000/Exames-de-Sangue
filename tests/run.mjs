@@ -300,6 +300,54 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2c-ter. o leitor aponta onde ele mesmo falhou ----------
+     Conferir quarenta e cinco valores é não usar o app. Mas o leitor sabe
+     dizer quais linhas TINHAM forma de resultado e não viraram valor. A lista
+     só serve se for curta e verdadeira: rodapé, carimbo, faixa de referência
+     e parágrafo não podem entrar, senão vira ruído e ninguém lê. */
+  console.log('\n\x1b[1mLinhas que pareciam resultado e não foram entendidas\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const linhas = [
+        /* reconhecidas: não podem ser apontadas */
+        'Dosagem de Triglicerídeos ........: 116 mg/dL',
+        'Dosagem de Colesterol Total...: 190 mg/dL',
+        /* exames que o app não conhece: é exatamente o que deve aparecer */
+        'Dosagem de Cobre Sérico ...........: 125,9 mcg/dL',
+        'Dosagem de Prolactina ...........: 8,30 ng/mL',
+        'FSH (Hormônio Folículo Estimulante) .......: 3,47 mUI/mL',
+        /* ruído que não pode entrar na lista */
+        'Assinatura digital avançada: 280754FF27',
+        'V.R.: 11,0 a 306,8 ng/mL',
+        'Pré-Diabetes .....................................: 100 a 125 mg/dL',
+        'Liberado eletronicamente por Dr. Fulano - CRF-ES 3049.',
+        'Material : Plasma (Heparina)',
+        'Para pacientes com Triglicerídeos > 800 mg/dL recomenda-se utilizar as metas de Não-HDL Colesterol ao',
+        /* o mesmo exame repetido em várias páginas conta uma vez */
+        'Dosagem de Cobre Sérico ...........: 125,9 mcg/dL'
+      ].map(raw => ({raw}));
+      const {found} = window.EXAMES.extractFromLines(linhas, 'F');
+      const ne = window.EXAMES.linhasNaoAproveitadas(linhas, found);
+      return {rotulos: ne.map(x => x.rotulo), lidos: Object.keys(found).length};
+    });
+    igual(r.lidos, 2, 'os dois exames conhecidos foram lidos');
+    igual(r.rotulos.length, 3, 'aponta só as três linhas de exame desconhecido', r.rotulos.join(' | '));
+    ok(r.rotulos.some(x => /Cobre/i.test(x)), 'aponta o cobre, que o app não conhece');
+    ok(r.rotulos.some(x => /Prolactina/i.test(x)), 'aponta a prolactina');
+    ok(!r.rotulos.some(x => /Assinatura|Liberado|Material|Pré-Diabetes|V\.R/i.test(x)),
+       'não aponta carimbo, rodapé nem faixa de referência', r.rotulos.join(' | '));
+    ok(!r.rotulos.some(x => /pacientes/i.test(x)), 'não aponta parágrafo explicativo');
+
+    /* nos laudos sintéticos que a suíte já usa, a lista tem de ser enxuta */
+    const p2 = await novaPagina(ctx, erros);
+    await lerPdf(p2, 'laudo-blocos.pdf');
+    const n = await p2.evaluate(() => (window.EXAMES.state.naoEntendidas || []).length);
+    ok(n <= 2, 'não inunda um laudo já bem lido', `apontou ${n}`);
+    await ctx.close();
+  }
+
   /* ---------- 2d. texto por fora: arquivo .txt e texto colado ----------
      Medido em 24 laudos reais, o texto extraído por fora empata com o leitor
      interno. As duas portas existem como saída quando um laudo resiste ao

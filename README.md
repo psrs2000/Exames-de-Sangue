@@ -164,6 +164,24 @@ português abre com duplo clique, sem assistente de importação e sem acento qu
 > ⚠️ **A planilha não é backup.** Ela é só leitura e perde o que o app precisa para reimportar.
 > Quem guarda seus exames é o arquivo JSON do histórico.
 
+## O leitor aponta onde ele mesmo falhou
+
+Pedir que a pessoa confira quarenta e cinco valores é pedir que ela não use o app. Mas o
+leitor sabe dizer **quais linhas tinham forma de resultado e não viraram valor nenhum** —
+rótulo, separador, número e unidade, sem exame reconhecido. Ele mostra essa lista depois de
+ler o laudo:
+
+> 🔍 **9 linhas pareciam resultado e eu não reconheci.** Em vez de você conferir tudo, confira
+> estas — é onde o leitor falhou.
+
+A lista só serve se for curta e verdadeira, então o que claramente não é resultado fica de
+fora: rodapé e carimbo, linha de faixa de referência e parágrafo explicativo. Medido em 24
+laudos reais, sobram cerca de **duas por laudo**, e são exames que o app de fato não conhece
+(cobre, vitamina C, estradiol, FSH, prolactina, DHEA, anti-HBs, creatinina urinária).
+
+Foi varrendo essa lista à mão que apareceram as plaquetas em `milhares/mm3` e a
+`Insulinemia de Jejum` que o leitor ignorava em silêncio.
+
 ## Histórico de exames
 
 O histórico vive em **duas camadas**, e a distinção importa:
@@ -274,7 +292,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 213 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 220 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |

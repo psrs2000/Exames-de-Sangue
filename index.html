@@ -1105,6 +1105,38 @@ function segmentValue(a, seg, soComUnidade){
   return null;
 }
 
+/* O que o leitor NÃO entendeu.
+   Pedir que a pessoa confira quarenta e cinco valores é pedir que ela não use
+   o app. Mas o leitor sabe apontar onde ele próprio falhou: linhas com forma
+   de resultado — rótulo, separador, número e unidade — que não viraram valor
+   nenhum. Foi varrendo essa lista à mão que apareceram as plaquetas em
+   "milhares/mm3" e a "Insulinemia de Jejum" que o app ignorava.
+   A lista só vale se for curta e verdadeira, então o que claramente não é
+   resultado fica de fora: rodapé e carimbo, linha de faixa de referência e
+   parágrafo de texto. Medido nos laudos reais, sobram cerca de duas por laudo,
+   e são exames que o app realmente não conhece. */
+const NAO_E_RESULTADO = /assinatur|liberad|protocolo|^codigo|documento|pagina|pag\.|telefone|cnpj|\bcrm\b|\bcrf|registro|atendiment|convenio|solicitante|unidade|material|metodo|nascim|coleta|cadastro|emissao|amostra|lote|equipament|analyzer|rev\.|www|http/;
+const FORMA_DE_RESULTADO = /^(.{3,46}?)[\s.]*:\s*<?\s*(-?\d[\d.,]*)\s*([a-zµμ%][\w\/^²³.%]{0,12})/i;
+
+function linhasNaoAproveitadas(lines, found){
+  const usadas = new Set(Object.values(found).map(f => f.line));
+  const vistos = new Set(), out = [];
+  for (const l of lines){
+    const bruto = l.raw != null ? l.raw : l;
+    if (usadas.has(bruto)) continue;
+    const t = norm(bruto);
+    if (NAO_E_RESULTADO.test(t) || t.search(REF_CUT) >= 0) continue;
+    const m = FORMA_DE_RESULTADO.exec(bruto);
+    if (!m) continue;
+    if ((norm(m[1]).match(/[a-z]{4,}/g) || []).length >= PALAVRAS_DE_PROSA) continue;
+    const chave = norm(m[1]);
+    if (vistos.has(chave)) continue;          /* o mesmo exame repetido em várias páginas */
+    vistos.add(chave);
+    out.push({rotulo: m[1].trim(), valor: m[2], unidade: m[3], linha: bruto.trim()});
+  }
+  return out;
+}
+
 /* Faixas declaradas pelo próprio laboratório dentro do bloco do exame. */
 /* "( 8 ng/mL - 252 ng/mL )": faixa escrita com hífen, sem nenhuma palavra que
    a anuncie. Exigir a MESMA unidade dos dois lados é o que separa isto de data
@@ -2003,7 +2035,7 @@ const el = (tag, attrs={}, html='') => {
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const state = {values:{}, labRefs:{}, shown:[], origem:{}, linhaFonte:{}, lines:null, historico:[],
-               perfilDoLaudo:null, dataEstimada:null};
+               perfilDoLaudo:null, dataEstimada:null, naoEntendidas:[]};
 
 const MANUAL_DEFAULT = ['hemoglobina','hematocrito','vcm','leucocitos','plaquetas',
   'colesterol_total','hdl','ldl','triglicerideos','glicose','hba1c','creatinina','ureia',
@@ -2048,6 +2080,16 @@ function renderValues(){
   /* O que o laudo não disse ficou valendo o padrão do formulário. Como sexo e
      idade escolhem a faixa de referência, um padrão silencioso vira resultado
      errado sem ninguém perceber — então ele é dito em voz alta. */
+  const ne = state.naoEntendidas || [];
+  if (ne.length)
+    box.appendChild(el('div',{class:'alert', style:'margin-bottom:14px'},
+      `<b>🔍 ${ne.length} linha(s) pareciam resultado e eu não reconheci.</b>
+       Em vez de você conferir tudo, confira estas — é onde o leitor falhou.
+       Se alguma importa, use <i>adicionar exame</i> abaixo para incluir à mão.
+       <ul style="margin:8px 0 0;padding-left:18px;font-family:var(--mono);font-size:.8rem">` +
+      ne.slice(0,12).map(x => `<li style="margin-bottom:3px">${escapeHtml(x.linha.slice(0,110))}</li>`).join('') +
+      (ne.length > 12 ? `<li>…e mais ${ne.length - 12}</li>` : '') + `</ul>`));
+
   if (state.dataEstimada)
     box.appendChild(el('div',{class:'alert warn', style:'margin-bottom:14px'},
       `<b>📅 A data da coleta foi deduzida, não lida.</b> Este laudo não traz um campo
@@ -2442,7 +2484,7 @@ const FONTES = {
 
 function limparParaNovaLeitura(){
   state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {};
-  state.lines = null; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null;
+  state.lines = null; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null; state.naoEntendidas = [];
   $('#card-values').classList.add('hidden');
   $('#card-report').classList.add('hidden');
 }
@@ -2466,6 +2508,7 @@ function analisarLinhas(lines, fonte){
     state.values[id] = info.value; state.origem[id] = fonte === 'pdf' ? 'pdf' : 'texto';
     state.linhaFonte[id] = info.line;
   }
+  state.naoEntendidas = linhasNaoAproveitadas(lines, found);
   const ids = Object.keys(found);
   if (!ids.length){
     setStatus(`Li ${F.rotulo}, mas não reconheci nenhum exame. ${F.nada} Você pode digitar os valores manualmente.`,'warn');
@@ -2530,7 +2573,7 @@ function carregarDemo(){
   $('#sex').value = DEMO.sex; $('#age').value = DEMO.age; $('#peso').value = DEMO.peso;
   $('#altura').value = DEMO.altura; $('#cintura').value = DEMO.cintura;
   $('#pas').value = DEMO.pas; $('#pad').value = DEMO.pad; $('#jejum').value = DEMO.jejum;
-  state.values = {...DEMO.valores}; state.labRefs = {}; state.perfilDoLaudo = null; state.dataEstimada = null;
+  state.values = {...DEMO.valores}; state.labRefs = {}; state.perfilDoLaudo = null; state.dataEstimada = null; state.naoEntendidas = [];
   state.origem = Object.fromEntries(Object.keys(DEMO.valores).map(k => [k,'manual']));
   setStatus('Exemplo fictício carregado — os valores não são de ninguém real.','info');
   showValuesCard(Object.keys(DEMO.valores));
@@ -2760,7 +2803,7 @@ function renderHistorico(){
 }
 
 function carregarExame(reg, op={}){
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.lines = null; state.perfilDoLaudo = null; state.dataEstimada = null;
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.lines = null; state.perfilDoLaudo = null; state.dataEstimada = null; state.naoEntendidas = [];
   for (const [id,info] of Object.entries(reg.valores)){
     state.values[id] = info.v;
     state.origem[id] = info.origem;
@@ -3409,7 +3452,7 @@ for (const b of ['#btn-hist-importar','#btn-hist-importar2'])
 $('#file-hist').addEventListener('change', e => { if (e.target.files[0]) importarHistorico(e.target.files[0]); e.target.value=''; });
 $('#coleta').addEventListener('change', renderHistorico);
 $('#btn-reset').addEventListener('click', () => {
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null;
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null; state.naoEntendidas = [];
   $('#card-values').classList.add('hidden'); $('#card-report').classList.add('hidden');
   fileInput.value = ''; $('#coleta').value = ''; setStatus('');
   renderHistorico();
@@ -3446,7 +3489,7 @@ $('#sex').addEventListener('change', () => { atualizarFaixasDoLab(); renderValue
 /* ganchos para testes automatizados e para auto-hospedagem do pdf.js */
 window.EXAMES = {ANALYTES, byId, extractFromLines, pdfToLines, classify, computeDerived,
                  findPatterns, sugerirExames, prioridadeDe, analyze, state, handleFile,
-                 cleanLine, segmentValue, labRangeFrom, extrairDataColeta, extrairPerfil, analisarLinhas, textoEmLinhas, checarCoerencia, salvarNoHistorico,
+                 cleanLine, segmentValue, labRangeFrom, linhasNaoAproveitadas, extrairDataColeta, extrairPerfil, analisarLinhas, textoEmLinhas, checarCoerencia, salvarNoHistorico,
                  carregarHistorico, baixarHistorico, importarHistorico, calcularEvolucao,
                  linhasPlanilha, paraCSV, CSV_COLUNAS,
                  analisarSerie, montarSeries, rcvDe, regressao};
