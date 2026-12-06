@@ -1912,7 +1912,7 @@ const el = (tag, attrs={}, html='') => {
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 const state = {values:{}, labRefs:{}, shown:[], origem:{}, linhaFonte:{}, lines:null, historico:[],
-               perfilDoLaudo:null};
+               perfilDoLaudo:null, dataEstimada:null};
 
 const MANUAL_DEFAULT = ['hemoglobina','hematocrito','vcm','leucocitos','plaquetas',
   'colesterol_total','hdl','ldl','triglicerideos','glicose','hba1c','creatinina','ureia',
@@ -1957,6 +1957,12 @@ function renderValues(){
   /* O que o laudo não disse ficou valendo o padrão do formulário. Como sexo e
      idade escolhem a faixa de referência, um padrão silencioso vira resultado
      errado sem ninguém perceber — então ele é dito em voz alta. */
+  if (state.dataEstimada)
+    box.appendChild(el('div',{class:'alert warn', style:'margin-bottom:14px'},
+      `<b>📅 A data da coleta foi deduzida, não lida.</b> Este laudo não traz um campo
+       "data da coleta", então usei <b>${dataBR(state.dataEstimada)}</b>, a data que mais se repete nele.
+       Confira: é por ela que o exame entra na linha do tempo.`));
+
   const pl = state.perfilDoLaudo;
   if (pl && pl.conflito)
     box.appendChild(el('div',{class:'alert warn', style:'margin-bottom:14px'},
@@ -2338,7 +2344,7 @@ async function handleFile(file){
   }
   /* limpa a tela antes de ler: com o auto-retomar, um exame anterior pode estar à
      mostra, e valores velhos não podem sobrar se a leitura deste PDF falhar */
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {}; state.lines = null; state.shown = []; state.perfilDoLaudo = null;
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.linhaFonte = {}; state.lines = null; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null;
   $('#card-values').classList.add('hidden');
   $('#card-report').classList.add('hidden');
   setStatus('Lendo o PDF…<div class="bar"><i style="width:10%"></i></div>');
@@ -2346,12 +2352,13 @@ async function handleFile(file){
     const lines = await pdfToLines(file, (p,total) => {
       const bar = $('#status .bar > i'); if (bar) bar.style.width = Math.round(p/total*90)+'%';
     });
-    const dataColeta = extrairDataColeta(lines);
+    const {data: dataColeta, origem: origemData} = extrairDataColeta(lines);
     if (dataColeta) $('#coleta').value = dataColeta;
     const perfil = extrairPerfil(lines, dataColeta);
     /* o que o laudo NÃO disse continua valendo o padrão do formulário, e é
        justamente isso que precisa ficar visível: sexo e idade decidem faixas */
     state.perfilDoLaudo = {...perfil, conflito: conflitoDePessoa(perfil, dataColeta)};
+    state.dataEstimada = origemData === 'estimada' ? dataColeta : null;
     if (perfil.sexo) $('#sex').value = perfil.sexo;
     if (perfil.idade) $('#age').value = perfil.idade;
     const ctx = readCtx();
@@ -2393,7 +2400,7 @@ function carregarDemo(){
   $('#sex').value = DEMO.sex; $('#age').value = DEMO.age; $('#peso').value = DEMO.peso;
   $('#altura').value = DEMO.altura; $('#cintura').value = DEMO.cintura;
   $('#pas').value = DEMO.pas; $('#pad').value = DEMO.pad; $('#jejum').value = DEMO.jejum;
-  state.values = {...DEMO.valores}; state.labRefs = {}; state.perfilDoLaudo = null;
+  state.values = {...DEMO.valores}; state.labRefs = {}; state.perfilDoLaudo = null; state.dataEstimada = null;
   state.origem = Object.fromEntries(Object.keys(DEMO.valores).map(k => [k,'manual']));
   setStatus('Exemplo fictício carregado — os valores não são de ninguém real.','info');
   showValuesCard(Object.keys(DEMO.valores));
@@ -2439,6 +2446,16 @@ const dbPerfil  = ()    => comStore('perfil','readonly',  st => st.get('atual'))
 const dbPerfilSet = (v) => comStore('perfil','readwrite', st => st.put(v,'atual'));
 
 /* --- data da coleta, lida do próprio laudo --- */
+/* A data da coleta é o eixo da série inteira: errá-la põe o exame no lugar
+   errado da linha do tempo, e o cálculo de idade sai junto. Duas fontes, e o
+   app precisa saber de qual veio:
+     1. um campo "data da coleta" explícito — é a resposta;
+     2. senão, a data que mais se repete no laudo, que costuma ser a da coleta
+        repetida em cada bloco de exame. Aí é estimativa, e o app avisa.
+   Ficam fora: a data de nascimento (na própria linha dela), datas no futuro e
+   datas antigas demais para serem coleta. A janela anterior era "os últimos 5
+   anos", o que descartava todo laudo com mais de cinco anos — e sobrava, às
+   vezes, só uma data solta de assinatura, que virava a data da coleta. */
 function extrairDataColeta(lines){
   const iso = (d,m,a) => {
     a = +a; if (a < 100) a += a > 70 ? 1900 : 2000;
@@ -2446,22 +2463,27 @@ function extrairDataColeta(lines){
     return (dt.getUTCFullYear() === a && dt.getUTCMonth() === +m-1 && dt.getUTCDate() === +d)
       ? `${a}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}` : null;
   };
-  const RE_COLETA = /data\s*(?:da|de)?\s*coleta\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/;
+  const RE_COLETA = /(?:data\s*(?:da|de)?\s*coleta|colhid[ao]\s*em)\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/;
+  /* um laboratório marca a coleta como "Pedido em", na linha da amostra —
+     e repete a data de IMPRESSÃO no alto de cada página, que por frequência
+     ganhava de todas as outras */
+  const RE_AMOSTRA = /(?:amostra|material)\b.*?pedido\s*em\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{2,4})/;
+  const RE_NAO_COLETA = /data\s*laudo|emissao|impress|liberad|resultado de exame|assinad|validad/;
   const contagem = {};
-  const limite = new Date().getFullYear() - 5;
+  const hoje = new Date().toISOString().slice(0,10);
   for (const l of lines){
     const t = norm(l.raw);
-    const m = RE_COLETA.exec(t);
-    if (m){ const d = iso(m[1],m[2],m[3]); if (d) return d; }
+    const m = RE_COLETA.exec(t) || RE_AMOSTRA.exec(t);
+    if (m){ const d = iso(m[1],m[2],m[3]); if (d) return {data:d, origem:'coleta'}; }
+    /* nascimento, impressão e liberação não oferecem candidata à coleta */
+    if (/\bnasc/.test(t) || RE_NAO_COLETA.test(t)) continue;
     for (const g of t.matchAll(/\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/g)){
       const d = iso(g[1],g[2],g[3]);
-      if (d && +d.slice(0,4) >= limite) contagem[d] = (contagem[d]||0) + 1;
+      if (d && d <= hoje && d >= '1990-01-01') contagem[d] = (contagem[d]||0) + 1;
     }
   }
-  /* sem marcação explícita: a data que mais aparece no laudo, ignorando as antigas
-     (data de nascimento) — empate resolve pela mais antiga, que costuma ser a coleta */
   const ord = Object.entries(contagem).sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0]));
-  return ord.length ? ord[0][0] : null;
+  return ord.length ? {data:ord[0][0], origem:'estimada'} : {data:null, origem:null};
 }
 
 /* Sexo e idade mudam a faixa de referência de vários exames — e o laudo costuma
@@ -2608,7 +2630,7 @@ function renderHistorico(){
 }
 
 function carregarExame(reg, op={}){
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.lines = null; state.perfilDoLaudo = null;
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.lines = null; state.perfilDoLaudo = null; state.dataEstimada = null;
   for (const [id,info] of Object.entries(reg.valores)){
     state.values[id] = info.v;
     state.origem[id] = info.origem;
@@ -3251,7 +3273,7 @@ for (const b of ['#btn-hist-importar','#btn-hist-importar2'])
 $('#file-hist').addEventListener('change', e => { if (e.target.files[0]) importarHistorico(e.target.files[0]); e.target.value=''; });
 $('#coleta').addEventListener('change', renderHistorico);
 $('#btn-reset').addEventListener('click', () => {
-  state.values = {}; state.origem = {}; state.labRefs = {}; state.shown = []; state.perfilDoLaudo = null;
+  state.values = {}; state.origem = {}; state.labRefs = {}; state.shown = []; state.perfilDoLaudo = null; state.dataEstimada = null;
   $('#card-values').classList.add('hidden'); $('#card-report').classList.add('hidden');
   fileInput.value = ''; $('#coleta').value = ''; setStatus('');
   renderHistorico();

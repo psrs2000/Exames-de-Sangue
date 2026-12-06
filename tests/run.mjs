@@ -438,6 +438,41 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 5a-bis. data da coleta ----------
+     A data é o eixo da série: errá-la põe o exame no lugar errado da linha do
+     tempo. Cada laboratório marca a sua de um jeito, e todos imprimem outras
+     datas ao lado — laudo, impressão, nascimento — que não podem vencer. */
+  console.log('\n\x1b[1mData da coleta entre as outras datas do laudo\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const casos = [
+      ['campo explícito', ['Material: Sangue Data da coleta: 04/10/2011'], '2011-10-04', 'coleta'],
+      ['"Pedido em" na linha da amostra, contra a impressão repetida',
+       ['04/01/2021 :: RESULTADO DE EXAME ::',
+        'Amostra : SANGUE (EDTA) Pedido em : 18/12/2020 15:16',
+        'Data laudo : 29/12/2020 09:37',
+        '04/01/2021 :: RESULTADO DE EXAME ::',
+        '04/01/2021 :: RESULTADO DE EXAME ::'],                              '2020-12-18', 'coleta'],
+      ['sem campo: a mais repetida, ignorando laudo e impressão',
+       ['Código da OS: 001-64156-760 Data / Hora: 26/08/2016 - 10:06:46',
+        'Nascime/Sexo: 02/07/1984 / Feminino',
+        'GLICOSE em 26/08/2016', 'UREIA em 26/08/2016',
+        'Data laudo : 30/08/2016'],                                          '2016-08-26', 'estimada'],
+      ['nascimento nunca é coleta',
+       ['Data Nascimento : 02/04/1984', 'Data da coleta: 23/07/2024'],       '2024-07-23', 'coleta'],
+      ['laudo antigo não é descartado por ser antigo',
+       ['Data da coleta: 07/08/2012'],                                       '2012-08-07', 'coleta']
+    ];
+    const obtido = await p.evaluate(cs => cs.map(([,linhas]) =>
+      window.EXAMES.extrairDataColeta(linhas.map(raw => ({raw})))), casos);
+    casos.forEach(([titulo,,data,origem], i) => {
+      igual(obtido[i].data, data, `data — ${titulo}`);
+      igual(obtido[i].origem, origem, `origem da data — ${titulo}`);
+    });
+    await ctx.close();
+  }
+
   /* ---------- 5b. planilha para tabela dinâmica ---------- */
   console.log('\n\x1b[1mPlanilha (CSV longo, uma linha por medição)\x1b[0m');
   {
