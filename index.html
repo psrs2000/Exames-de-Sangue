@@ -996,7 +996,14 @@ function cleanLine(raw){
 /* Marcadores que indicam: daqui em diante é faixa de referência, não resultado. */
 const REF_CUT = /(valor(es)?\s*(de)?\s*referenci|valores?\s*referenci|referencia|inferior\s*(ou\s*igual\s*)?(a|que)|superior\s*(ou\s*igual\s*)?(a|que)|menor\s*(ou\s*igual\s*)?(a|que)|maior\s*(ou\s*igual\s*)?(a|que)|igual\s*ou\s*maior|abaixo\s*de|acima\s*de|\bate\b|\bentre\b|desejavel|alvo|\bmeta\b|nota:|\d[\d.,]*\s*a\s*\d)/;
 
-const NUM_UNIT = /(?<![a-z0-9])(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:[.,]\d+)?)\s*([%a-z0-9µμ^/³².\-]*)/gi;
+/* A unidade precisa aceitar dígitos, por causa de "10^6/uL", "mm3" e
+   "mL/min/1,73m²". Mas sem o veto abaixo ela engole o número SEGUINTE quando
+   duas colunas numéricas se encostam:
+       "Neutrófilos Segmentados 50,60 3,68 35 a 75 %"
+   casava 50,60 com unidade "3", sobrava ",68" e nascia o número 68 — nem o
+   percentual nem o absoluto, mas o resto de um número partido ao meio.
+   O veto diz: a unidade não pode COMEÇAR com algo que é só um número. */
+const NUM_UNIT = /(?<![a-z0-9])(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:[.,]\d+)?)\s*((?!\d[\d.,]*(?:\s|$))[%a-z0-9µμ^/³².\-]*)/gi;
 
 /* soComUnidade: aceita apenas números seguidos de uma unidade que pertença a
    este exame. É o modo usado quando não há nome de exame na linha e a única
@@ -1164,7 +1171,10 @@ function extractFromLines(lines, sex){
        aqui só passa número com unidade que pertença ao exame pendente. É isso
        que descarta a linha seguinte, "Relação (R) 1,31", sem unidade nenhuma —
        e as linhas de faixa de referência já morrem no REF_CUT. */
-    if (!consumiu && !hits.length && pending.length){
+    /* ...e nunca sobre uma linha que fala a língua das faixas de referência:
+       "Adultos (> 20 anos)| > 40 mg/dL | > 40 mg/dL | Desejável |" traz a
+       unidade certa e virava o resultado do exame pendente. */
+    if (!consumiu && !hits.length && pending.length && !REF_CUT.test(t)){
       for (let k=pending.length-1; k>=0; k--){
         const p = pending[k];
         if (i - p.i > 8 || found[p.id]){ pending.splice(k,1); continue; }

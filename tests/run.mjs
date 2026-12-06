@@ -438,6 +438,48 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 5a-ter. duas colunas numéricas encostadas ----------
+     O hemograma deste laboratório imprime percentual e absoluto lado a lado.
+     Como a unidade aceita dígitos (precisa, para "10^6/uL"), ela engolia o
+     número seguinte e sobrava o resto do decimal como se fosse o resultado. */
+  console.log('\n\x1b[1mColunas numéricas vizinhas no hemograma\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const linhas = [
+        'Leucócitos (WBC) 7,27 milhares/mm3 5,0 a 10,0 milhares/mm3',
+        'Neutrófilos Bastonetes 3,00 0,22 0 a 3 % (Até 830/mm3)',
+        'Neutrófilos Segmentados 50,60 3,68 35 a 75 % (1.520 a 4.980/mm3)',
+        'Eosinófilos 3,00 0,22 0 a 3 % (30 a 400/mm3)',
+        'Basófilos 0,40 0,03 0 a 1 % (Até 80/mm3)',
+        'Linfócitos típicos 36,30 2,64 20 a 50 % (900 a 3.400/mm3)',
+        'Monócitos 6,70 0,49 2 a 10 % (240 a 680/mm3)',
+        'Hemácias (RBC) 4,550 milhões/mm3 4,0 a 5,2 milhões/mm3',
+        /* linha de tabela de faixas não pode virar resultado de exame pendente */
+        'COLESTEROL NAO-HDL',
+        'Adultos (> 20 anos)| > 40 mg/dL | > 40 mg/dL | Desejável |'
+      ].map(raw => ({raw}));
+      const {found} = window.EXAMES.extractFromLines(linhas, 'F');
+      const v = Object.fromEntries(Object.entries(found).map(([k,x]) => [k, x.value]));
+      const dif = ['neutrofilos_bast','neutrofilos_pct','eosinofilos_pct','basofilos_pct',
+                   'linfocitos_pct','monocitos_pct'];
+      /* a unidade AINDA precisa poder começar com dígito, em laudo separado
+         para não esbarrar nas hemácias já lidas acima */
+      const outro = window.EXAMES.extractFromLines([{raw:'Hemacias 4,50 10^6/uL'}], 'F').found;
+      return {v, soma: +dif.reduce((t,k) => t + (v[k]||0), 0).toFixed(1),
+              hemaciasUnidadeComDigito: outro.hemacias && outro.hemacias.value};
+    });
+    igual(r.v.neutrofilos_pct, 50.6, 'percentual vem da primeira coluna, não do resto do decimal');
+    igual(r.v.linfocitos_pct, 36.3, 'linfócitos típicos lidos do percentual');
+    igual(r.v.monocitos_pct, 6.7, 'monócitos lidos do percentual');
+    igual(r.v.basofilos_pct, 0.4, 'basófilos lidos do percentual');
+    igual(r.soma, 100, 'o diferencial fecha em 100%');
+    igual(r.hemaciasUnidadeComDigito, 4.5, 'unidade que começa com dígito (10^6/uL) continua valendo');
+    igual(r.v.nao_hdl ?? null, null, 'linha de tabela de faixas não preenche exame pendente');
+    await ctx.close();
+  }
+
   /* ---------- 5a-bis. data da coleta ----------
      A data é o eixo da série: errá-la põe o exame no lugar errado da linha do
      tempo. Cada laboratório marca a sua de um jeito, e todos imprimem outras
