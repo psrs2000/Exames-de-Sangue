@@ -300,6 +300,60 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2c-quater. hormônios do eixo reprodutivo ----------
+     Em mulher não existe faixa única: o laboratório imprime cinco ou seis, por
+     fase do ciclo. Classificar por uma delas às cegas erraria em silêncio, que
+     é o pior tipo de erro. O app registra o valor, acompanha a série e informa
+     que a leitura depende da fase — e para homem, que não tem ciclo, classifica. */
+  console.log('\n\x1b[1mHormônios: faixa que depende da fase do ciclo\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const bloco = [
+        'FSH (Hormônio Folículo Estimulante) .......: 3,47 mUI/mL',
+        'V.R.: Homens ........: 1,5 a 14,0 mIU/mL',
+        'Mulheres:',
+        'Fase folicular ...: 3,4 a 10,0 mIU/mL  -  Meio do ciclo ..: 5,7 a 20,0 mIU/mL',
+        'Fase Lutea........: 1,9 a 10,0 mIU/mL  -  Contraceptivo ..: 0,1 a 4,9 mIU/mL',
+        'Menopausa.........: 41 a 124,0 mIU/mL  -  Pre-puberdade ..: 0,5 a 3,7 mIU/mL',
+        'Dosagem de Estradiol (E2)................: 133,3 pg/mL',
+        'Dosagem de Progesterona .......: 7,58 ng/mL',
+        'Dosagem de Prolactina ...........: 8,30 ng/mL',
+        'DHEA - Deidroepiandrosterona .....: 1,40 ng/mL',
+        'Dosagem de Androstenediona-D4-A ......: 1,1 ng/mL',
+        'T4 (Tiroxina)Total ........: 6,80 mcg/dL',
+        'Anticorpos Anti-Tireoglobulina (AAT) .......: 1,30 UI/mL'
+      ].map(raw => ({raw}));
+      const F = window.EXAMES.extractFromLines(bloco, 'F');
+      const M = window.EXAMES.extractFromLines(bloco, 'M');
+      const v = Object.fromEntries(Object.entries(F.found).map(([k,x]) => [k, x.value]));
+      const cl = (id, sex) => window.EXAMES.classify(window.EXAMES.byId[id], v[id], {sex, age:42}).status;
+      return {v, faixaLabF: F.labRefs.fsh ?? null, faixaLabM: M.labRefs.fsh ?? null,
+              fshF: cl('fsh','F'), fshM: cl('fsh','M'),
+              estradiolF: cl('estradiol','F'), progF: cl('progesterona','F'),
+              prolactinaF: cl('prolactina','F')};
+    });
+    perto(r.v.fsh, 3.47, 0.001, 'FSH lido');
+    perto(r.v.estradiol, 133.3, 0.01, 'estradiol lido');
+    perto(r.v.progesterona, 7.58, 0.001, 'progesterona lida (fora da faixa masculina, e isso é normal)');
+    perto(r.v.prolactina, 8.3, 0.001, 'prolactina lida');
+    perto(r.v.dhea, 1.4, 0.001, 'DHEA lido');
+    perto(r.v.androstenediona, 1.1, 0.001, 'androstenediona lida');
+    perto(r.v.t4_total, 6.8, 0.001, 'T4 total lido, sem virar T4 livre');
+    perto(r.v.anti_tg, 1.3, 0.001, 'anti-tireoglobulina lida, sem virar anti-TPO');
+
+    /* o ponto clínico da mudança */
+    igual(r.fshF, 'info', 'em mulher, FSH fica informativo: a faixa depende da fase');
+    igual(r.estradiolF, 'info', 'em mulher, estradiol fica informativo');
+    igual(r.progF, 'info', 'em mulher, progesterona fica informativa');
+    igual(r.fshM, 'normal', 'em homem, que não tem ciclo, o FSH é classificado');
+    igual(r.prolactinaF, 'normal', 'prolactina tem faixa fixa e continua classificada');
+    igual(r.faixaLabF, null, 'faixa por fase do ciclo não é adotada como a faixa da pessoa');
+    igual(r.faixaLabM, [1.5,14], 'a linha "Homens: 1,5 a 14,0" vale para homem');
+    await ctx.close();
+  }
+
   /* ---------- 2c-ter. o leitor aponta onde ele mesmo falhou ----------
      Conferir quarenta e cinco valores é não usar o app. Mas o leitor sabe
      dizer quais linhas TINHAM forma de resultado e não viraram valor. A lista
@@ -316,8 +370,8 @@ try {
         'Dosagem de Colesterol Total...: 190 mg/dL',
         /* exames que o app não conhece: é exatamente o que deve aparecer */
         'Dosagem de Cobre Sérico ...........: 125,9 mcg/dL',
-        'Dosagem de Prolactina ...........: 8,30 ng/mL',
-        'FSH (Hormônio Folículo Estimulante) .......: 3,47 mUI/mL',
+        'Dosagem de Vitamina C (Ácido Ascórbico) ...: 9,9 mg/L',
+        'Hepatite B - Anticorpos Anti-HBs ....: 1,9 mUI/mL',
         /* ruído que não pode entrar na lista */
         'Assinatura digital avançada: 280754FF27',
         'V.R.: 11,0 a 306,8 ng/mL',
@@ -335,7 +389,7 @@ try {
     igual(r.lidos, 2, 'os dois exames conhecidos foram lidos');
     igual(r.rotulos.length, 3, 'aponta só as três linhas de exame desconhecido', r.rotulos.join(' | '));
     ok(r.rotulos.some(x => /Cobre/i.test(x)), 'aponta o cobre, que o app não conhece');
-    ok(r.rotulos.some(x => /Prolactina/i.test(x)), 'aponta a prolactina');
+    ok(r.rotulos.some(x => /Vitamina C/i.test(x)), 'aponta a vitamina C');
     ok(!r.rotulos.some(x => /Assinatura|Liberado|Material|Pré-Diabetes|V\.R/i.test(x)),
        'não aponta carimbo, rodapé nem faixa de referência', r.rotulos.join(' | '));
     ok(!r.rotulos.some(x => /pacientes/i.test(x)), 'não aponta parágrafo explicativo');

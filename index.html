@@ -617,6 +617,19 @@ const ANALYTES = [
 {id:'t3',nome:'T3 total',cat:'tireoide',un:'ng/dL',dec:0,ali:['t3 total','triiodotironina','t3'],ref:[80,200],
  simples:'Outro hormônio da tireoide.',tecnico:'Útil na suspeita de tireotoxicose por T3; cai na síndrome do eutireoideo doente.',
  alto:'Pode indicar hipertireoidismo.',baixo:'Comum em doenças agudas, sem indicar doença da tireoide.'},
+{id:'t4_total',nome:'T4 total',cat:'tireoide',un:'µg/dL',dec:2,
+ ali:['t4 (tiroxina) total','t4 (tiroxina)total','tiroxina total','t4 total'],ref:[4.5,12],
+ simples:'A tiroxina somada — a que circula livre mais a que está presa a proteínas.',
+ tecnico:'Depende da TBG: sobe na gestação e com estrogênio, cai na síndrome nefrótica e no uso de andrógenos. O T4 LIVRE é o indicado para avaliar função tireoidiana.',
+ alto:'Avaliar com TSH e T4 livre; pode refletir proteína transportadora, não a tireoide.',
+ baixo:'Mesma ressalva: confirmar com T4 livre antes de concluir.'},
+{id:'anti_tg',nome:'Anti-tireoglobulina',cat:'tireoide',un:'UI/mL',dec:2,
+ ali:['anticorpos anti-tireoglobulina','anti-tireoglobulina','antitireoglobulina','anti tireoglobulina','anti-tg'],
+ ref:[null,4.11],
+ simples:'Outro anticorpo contra a tireoide, dosado junto do anti-TPO.',
+ tecnico:'O ponto de corte varia muito com o método (de ~4 a ~115 UI/mL), então a faixa do próprio laboratório prevalece. Importa também no seguimento do carcinoma diferenciado, onde interfere na dosagem de tireoglobulina.',
+ alto:'Indica autoimunidade tireoidiana. Leia junto do anti-TPO e do TSH.',
+ baixo:'Negativo. Não exclui doença da tireoide por si só.'},
 {id:'anti_tpo',nome:'Anti-TPO (antitireoperoxidase)',cat:'tireoide',un:'UI/mL',dec:1,
  ali:['anticorpo antitireoperoxidase','anticorpos antitireoperoxidase','anti tireoperoxidase',
       'antitireoperoxidase','anti tpo','atpo'],ref:[null,34],
@@ -799,6 +812,64 @@ const ANALYTES = [
 {id:'psa',nome:'PSA total',cat:'prostata',un:'ng/mL',dec:2,ali:['psa','psa total','antigeno prostatico especifico'],ref:[null,4],sexOnly:'M',
  simples:'Exame de rastreio da próstata.',tecnico:'Interpretar com idade, volume prostático, toque retal e velocidade de PSA.',
  alto:'Pode ser aumento benigno da próstata, prostatite ou câncer — exige avaliação do urologista.',baixo:'Resultado favorável.'},
+/* --- hormônios do eixo reprodutivo ---
+   Em mulheres, FSH, LH, estradiol e progesterona variam por fase do ciclo em
+   ordens de grandeza: o estradiol vai de 18 a 570 pg/mL dentro do mesmo mês
+   normal. Sem saber o dia do ciclo não há faixa, e inventar uma seria pior do
+   que não ter. Então ref.F fica nulo — o app registra o valor, acompanha a
+   série ao longo dos anos e diz que a leitura depende da fase. Para homens,
+   que não têm ciclo, a faixa vale. */
+{id:'fsh',nome:'FSH (folículo-estimulante)',cat:'hormonios',un:'mUI/mL',dec:2,
+ ali:['hormonio foliculo estimulante','foliculo estimulante','fsh'],ref:{F:null,M:[1.5,14]},
+ simples:'Hormônio que comanda os ovários (ou os testículos). Na mulher, o valor normal depende do dia do ciclo.',
+ tecnico:'Na mulher a faixa muda por fase: folicular ~3,4–10; meio do ciclo ~5,7–20; lútea ~1,9–10; menopausa ~41–124 mUI/mL. FSH alto com estradiol baixo em mulher acima de 45 anos sugere transição menopausal. No homem, elevação aponta falência testicular primária.',
+ alto:'Precisa ser lido junto da fase do ciclo e do estradiol. Isolado, não quer dizer muito.',
+ baixo:'Avaliar junto de LH e estradiol; pode refletir a fase do ciclo ou uso de contraceptivo.'},
+{id:'lh',nome:'LH (luteinizante)',cat:'hormonios',un:'mUI/mL',dec:2,
+ ali:['hormonio luteinizante','luteinizante','lh'],ref:{F:null,M:[1.7,8.6]},
+ simples:'Parceiro do FSH no comando dos ovários e testículos. Na mulher dispara no meio do ciclo.',
+ tecnico:'Pico ovulatório transitório; relação LH/FSH acima de 2 em mulher com irregularidade menstrual levanta suspeita de síndrome dos ovários policísticos.',
+ alto:'Pode ser o pico do meio do ciclo. Fora disso, avaliar com FSH e o quadro menstrual.',
+ baixo:'Avaliar junto de FSH; sugere origem hipofisária quando os dois estão baixos.'},
+{id:'estradiol',nome:'Estradiol',cat:'hormonios',un:'pg/mL',dec:1,
+ ali:['dosagem de estradiol','estradiol'],ref:{F:null,M:[11.8,41.2]},
+ simples:'O principal estrogênio. Na mulher ele sobe e desce muito ao longo do mês — por isso não há um valor "normal" único.',
+ tecnico:'Faixa por fase: folicular ~18,9–246,7; meio do ciclo ~35,5–570,8; lútea ~22,4–256; pós-menopausa sem reposição < 44,5 pg/mL. Interpretar sempre com o dia do ciclo e com FSH.',
+ alto:'Sem a fase do ciclo não dá para dizer se é alto. Leve a data da última menstruação à consulta.',
+ baixo:'Em mulher na pós-menopausa é o esperado; antes disso, avaliar com FSH e LH.'},
+{id:'progesterona',nome:'Progesterona',cat:'hormonios',un:'ng/mL',dec:2,
+ ali:['dosagem de progesterona','progesterona'],ref:{F:null,M:[0.1,0.84]},
+ simples:'Hormônio da segunda metade do ciclo. Sobe depois da ovulação.',
+ tecnico:'Dosagem na fase lútea (7 dias antes da menstruação esperada) acima de ~3 ng/mL confirma ovulação. Na fase folicular é naturalmente baixa.',
+ alto:'Compatível com fase lútea — ou seja, depende de quando o sangue foi colhido.',
+ baixo:'Esperado na fase folicular. Fora dela, levanta a questão de ciclo anovulatório.'},
+{id:'prolactina',nome:'Prolactina',cat:'hormonios',un:'ng/mL',dec:2,
+ ali:['dosagem de prolactina','prolactina','prl'],ref:{F:[4.8,23.3],M:[4,15.2]},
+ simples:'Hormônio ligado à produção de leite. Fora da gestação, valores altos merecem explicação.',
+ tecnico:'Elevação por estresse da coleta, medicamentos (antipsicóticos, metoclopramida, alguns antidepressivos), hipotireoidismo e prolactinoma. Valores acima de 100 ng/mL favorecem adenoma. Considerar macroprolactina quando há elevação sem sintoma.',
+ alto:'Pode vir de remédio, estresse da coleta ou tireoide. Vale repetir antes de investigar mais.',
+ baixo:'Sem significado clínico na prática.'},
+{id:'dhea',nome:'DHEA',cat:'hormonios',un:'ng/mL',dec:2,
+ ali:['dhea - deidroepiandrosterona','deidroepiandrosterona','dehidroepiandrosterona','dhea'],
+ ref:{F:[1.3,9.8],M:[1.8,12.5]},
+ simples:'Hormônio produzido pela glândula suprarrenal, precursor de outros hormônios sexuais.',
+ tecnico:'Menos estável que o sulfato (DHEA-S), que é o preferido para avaliar produção adrenal. Cai com a idade.',
+ alto:'Avaliar junto de testosterona e androstenediona se houver sinais de excesso androgênico.',
+ baixo:'Costuma acompanhar a idade; isolado, raramente muda conduta.'},
+{id:'dhea_s',nome:'DHEA-S (sulfato)',cat:'hormonios',un:'µg/dL',dec:0,
+ ali:['sulfato de deidroepiandrosterona','sulfato de dehidroepiandrosterona','dhea-s','dheas','s-dhea'],
+ ref:{F:[35,430],M:[80,560]},
+ simples:'A forma estável do DHEA — mede melhor o que a suprarrenal está produzindo.',
+ tecnico:'Marcador de produção androgênica adrenal. Elevação acentuada (> 700 µg/dL) levanta suspeita de tumor adrenal; elevação moderada aparece na hiperplasia adrenal congênita não clássica e na SOP.',
+ alto:'Leve junto de testosterona e androstenediona ao médico.',
+ baixo:'Reflete sobretudo a idade.'},
+{id:'androstenediona',nome:'Androstenediona',cat:'hormonios',un:'ng/mL',dec:2,
+ ali:['dosagem de androstenediona','androstenediona-d4-a','androstenediona','d4-androstenediona'],
+ ref:{F:[0.3,3.3],M:[0.6,3.1]},
+ simples:'Outro precursor de hormônios sexuais, feito pelos ovários e pela suprarrenal.',
+ tecnico:'Sobe na SOP e na hiperplasia adrenal congênita; útil no painel androgênico junto de testosterona total, SHBG e DHEA-S.',
+ alto:'Compõe o painel de excesso androgênico — não decide nada sozinha.',
+ baixo:'Sem significado clínico isolado.'},
 {id:'testosterona',nome:'Testosterona total',cat:'hormonios',un:'ng/dL',dec:0,ali:['testosterona total','testosterona'],
  ref:{F:[15,70],M:[250,836]},
  simples:'Principal hormônio masculino, presente também em mulheres em quantidade menor.',
@@ -920,6 +991,11 @@ function refOf(a, ctx){
 /* limites plausíveis, para descartar números que não são o resultado */
 function plausible(a, v){
   if (!isFinite(v) || v < 0) return false;
+  /* Quando a faixa de um dos sexos é nula de propósito — hormônios que variam
+     por fase do ciclo —, a faixa do outro sexo NÃO serve de régua: uma
+     progesterona de 7,58 ng/mL é normal na fase lútea e estouraria o limite
+     masculino de 0,84. Sem régua confiável, não se julga magnitude. */
+  if (a.ref && !Array.isArray(a.ref) && (a.ref.F === null || a.ref.M === null)) return true;
   const r = Array.isArray(a.ref) ? a.ref : (a.ref ? (a.ref.F||a.ref.M) : null);
   if (!r) return true;
   const lo = r[0]!=null ? r[0]/8 : 0;
@@ -1149,11 +1225,17 @@ const RANGE_PATTERNS = [
   {re:/(?:inferior|menor|abaixo)\s*(?:ou\s*igual\s*)?(?:a|que|de)\s*(-?\d[\d.,]*)/, kind:'max'},
   {re:/(?:superior|maior|acima)\s*(?:ou\s*igual\s*)?(?:a|que|de)\s*(-?\d[\d.,]*)/, kind:'min'}
 ];
+/* Hormônios femininos não têm faixa única: o laboratório imprime cinco ou
+   seis, por fase do ciclo e estado menopausal. Adotar uma delas às cegas é
+   classificar errado em silêncio — o app prefere não classificar e dizer por
+   quê. Para homens a linha "Homens: a a b" sobrevive e vale. */
+const FASE_DO_CICLO = /fase\s*(folicular|lutea)|\bfolicular\b|\blutea\b|meio do ciclo|metade do ciclo|menopausa|contraceptivo|pre-?puberdade|idade reprodutiva|ovulat/;
+
 const PEDIATRIC = /(crianc|recem|adolescent|pediatric|neonat|\bmes(es)?\b|\bdias?\b|cordao|horas de vida|gestante|trimestre|de \d+ a \d+ anos|ate \d+ anos|menores de)/;
 const QUALIFIER = /(deficien|insuficien|intoxicacao|risco|ideal|bom controle|diagnostic|pre-diabetes|tratamento|grupos de risco|otimo|limitrofe|elevado)/;
 
 function labRangeFrom(blockLines, sex){
-  const cands = [];
+  let cands = [];
   let colOrder = null, secaoPediatrica = false;
   for (const ln of blockLines){
     if (!ln) continue;
@@ -1162,7 +1244,7 @@ function labRangeFrom(blockLines, sex){
     /* "PARA CRIANÇAS E ADOLESCENTES:" abre uma seção que vale para as linhas seguintes */
     if (/adulto/.test(ln)) secaoPediatrica = false;
     else if (/(crianc|adolescent|pediatric|recem|neonat|gestante)/.test(ln)) secaoPediatrica = true;
-    if (secaoPediatrica || PEDIATRIC.test(ln)) continue;
+    if (secaoPediatrica || PEDIATRIC.test(ln) || FASE_DO_CICLO.test(ln)) continue;
     if (!/referenci|inferior|superior|maior|menor|acima|abaixo|adulto|\d\s*a\s*\d/.test(ln)
         && !RE_FAIXA_HIFEN.test(ln)) continue;
     const ranges = [];
@@ -1188,6 +1270,12 @@ function labRangeFrom(blockLines, sex){
     const sexTag = /(home[mn]s?|masculino)/.test(ln) ? 'M' : (/(mulher(es)?|feminino)/.test(ln) ? 'F' : null);
     cands.push({ranges, sexTag, adult:/adulto/.test(ln), qualifier:QUALIFIER.test(ln), line:ln});
   }
+  if (!cands.length) return null;
+  /* Faixa declarada para o OUTRO sexo nunca vale, mesmo sendo a única do bloco:
+     "V.R.: Homens ......: 1,5 a 14,0 mIU/mL" não é a faixa de uma mulher. Sem
+     isso, um bloco cuja faixa feminina depende da fase do ciclo — e por isso é
+     descartada — acabava adotando a masculina por falta de concorrente. */
+  cands = cands.filter(c => !c.sexTag || c.sexTag === sex);
   if (!cands.length) return null;
   const bySex = cands.filter(c=>c.sexTag === sex && c.ranges.length === 1);
   if (bySex.length === 1) return bySex[0].ranges[0];
@@ -1320,8 +1408,10 @@ function extractFromLines(lines, sex){
          ficava com 76 a 152, que é a faixa do cobre. */
       if (i > start && /\banteriores\s*:/.test(t)) break;
       /* os dois-pontos são obrigatórios: "Tempo do paciente ........ 41,3"
-         é valor do próprio exame, não um exame novo */
-      if (i > start && /\.{3,}\s*:\s*-?\d/.test(t)) break;
+         é valor do próprio exame, não um exame novo. E linha que fala a língua
+         das referências nunca é exame novo: "V.R.: Homens ......: 1,5 a 14,0"
+         tem condutor de pontos e é justamente a faixa que se quer ler. */
+      if (i > start && /\.{3,}\s*:\s*-?\d/.test(t) && t.search(REF_CUT) < 0) break;
       block.push(i === start ? t.slice(t.search(REF_CUT) >= 0 ? t.search(REF_CUT) : 0) : t);
     }
     /* Linhas que citam outro exame não valem como referência deste — e uma linha sem

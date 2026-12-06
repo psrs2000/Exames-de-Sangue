@@ -123,6 +123,13 @@ imagem, o extrator externo devolve um arquivo vazio, como o leitor interno.
   originaram** — Castelli ao lado do LDL, De Ritis ao lado das enzimas do fígado, ureia/creatinina
   ao lado da creatinina. Os que viram exame (LDL de Friedewald, TFG, HOMA-IR, não-HDL, saturação
   de transferrina) entram como resultado, marcados como calculados, e não são repetidos.
+- **Hormônios do eixo reprodutivo**: FSH, LH, estradiol, progesterona, prolactina, DHEA,
+  DHEA-S, androstenediona, além de T4 total e anti-tireoglobulina na tireoide.
+  Em mulher, FSH, LH, estradiol e progesterona **não recebem faixa fixa**: o laboratório
+  imprime cinco ou seis, por fase do ciclo e estado menopausal — o estradiol vai de 18 a 570
+  pg/mL dentro do mesmo mês normal. Classificar por uma delas às cegas erraria em silêncio,
+  então o app registra o valor, acompanha a série ao longo dos anos e diz que a leitura
+  depende da fase. Para homem, que não tem ciclo, a faixa vale normalmente.
 - **Padrões cruzados** apresentados como hipóteses para discutir com o médico: anemia
   ferropriva, anemia macrocítica, pré-diabetes e diabetes, resistência à insulina,
   dislipidemia aterogênica, critérios laboratoriais de síndrome metabólica, hipo e
@@ -292,7 +299,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 220 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 235 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |
