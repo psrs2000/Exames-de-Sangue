@@ -472,7 +472,8 @@ const ANALYTES = [
  alto:'Alergias e, se persistente, investigação hematológica.',baixo:'Sem significado clínico.'},
 
 {id:'plaquetas',nome:'Plaquetas',cat:'hemograma',un:'/mm³',dec:0,ali:['plaquetas','contagem de plaquetas','plt'],
- ref:[150000,450000],crit:[50000,1000000],conv:{'10^3/ul':1000,'mil/mm3':1000,'10^9/l':1000},
+ ref:[150000,450000],crit:[50000,1000000],
+ conv:{'10^3/ul':1000,'mil/mm3':1000,'milhares/mm3':1000,'10^9/l':1000},
  simples:'São as células que fazem o sangue coagular e estancam sangramentos.',
  tecnico:'Plaquetopenia <150 mil; risco hemorrágico relevante <50 mil. Descartar pseudoplaquetopenia por EDTA.',
  alto:'Pode ocorrer em inflamação, falta de ferro, pós-cirurgia ou doenças da medula.',
@@ -527,7 +528,7 @@ const ANALYTES = [
  alto:'De 5,7 a 6,4% indica pré-diabetes; 6,5% ou mais indica diabetes. Em quem já tem diabetes, mostra controle insuficiente.',
  baixo:'Valores baixos podem ocorrer em anemia ou hipoglicemias frequentes.'},
 
-{id:'insulina',nome:'Insulina em jejum',cat:'metabolico',un:'µU/mL',dec:1,ali:['insulina','insulina de jejum','insulina basal'],
+{id:'insulina',nome:'Insulina em jejum',cat:'metabolico',un:'µU/mL',dec:1,ali:['insulinemia de jejum','insulinemia','insulina','insulina de jejum','insulina basal'],
  ref:[2.6,20],conv:{'pmol/l':0.1443},
  simples:'Hormônio que coloca o açúcar para dentro das células.',
  tecnico:'Isolada tem baixa acurácia; usar com glicemia no HOMA-IR.',
@@ -608,7 +609,7 @@ const ANALYTES = [
  alto:'Sugere tireoide lenta (hipotireoidismo) — cansaço, ganho de peso, frio, pele seca.',
  baixo:'Sugere tireoide acelerada (hipertireoidismo) ou dose alta de hormônio tireoidiano.'},
 
-{id:'t4_livre',nome:'T4 livre',cat:'tireoide',un:'ng/dL',dec:2,ali:['t4 livre','tiroxina livre','ft4','t4l'],ref:[0.7,1.8],
+{id:'t4_livre',nome:'T4 livre',cat:'tireoide',un:'ng/dL',dec:2,ali:['t4 (tiroxina) livre','t4 l ( tiroxina livre )','t4 livre','tiroxina livre','ft4','t4l'],ref:[0.7,1.8],
  simples:'É o hormônio da tireoide disponível para o corpo usar.',
  tecnico:'Define se a disfunção é franca ou subclínica quando combinado ao TSH.',
  alto:'Com TSH baixo, indica hipertireoidismo.',baixo:'Com TSH alto, indica hipotireoidismo.'},
@@ -1017,6 +1018,21 @@ function cleanLine(raw){
 }
 
 /* Marcadores que indicam: daqui em diante é faixa de referência, não resultado. */
+/* Uma linha de resultado é um rótulo seguido de um número. Um parágrafo
+   explicativo que CITA o nome de um exame não é resultado de ninguém:
+
+     "Para pacientes com Triglicerídeos > 800 mg/dL recomenda-se utilizar..."
+
+   e o leitor registrava 800 como o triglicerídeo da pessoa. Medido num laudo
+   real: as linhas de resultado têm no máximo 3 palavras próprias (4 letras ou
+   mais, fora dos sinônimos casados); as de prosa têm 5 ou mais. */
+const PALAVRAS_DE_PROSA = 5;
+function ehProsa(t, hits){
+  let m = t;
+  for (const h of hits) m = m.slice(0, h.start) + ' '.repeat(h.end - h.start) + m.slice(h.end);
+  return (m.match(/[a-z]{4,}/g) || []).length >= PALAVRAS_DE_PROSA;
+}
+
 const REF_CUT = /(valor(es)?\s*(de)?\s*referenci|valores?\s*referenci|referencia|inferior\s*(ou\s*igual\s*)?(a|que)|superior\s*(ou\s*igual\s*)?(a|que)|menor\s*(ou\s*igual\s*)?(a|que)|maior\s*(ou\s*igual\s*)?(a|que)|igual\s*ou\s*maior|abaixo\s*de|acima\s*de|\bate\b|\bentre\b|desejavel|alvo|\bmeta\b|nota:|\d[\d.,]*\s*a\s*\d)/;
 
 /* A unidade precisa aceitar dígitos, por causa de "10^6/uL", "mm3" e
@@ -1063,7 +1079,19 @@ function segmentValue(a, seg, soComUnidade){
     if (!validos.length) return null;   /* sem unidade que case, não se arrisca */
   }
   const ranked = (validos.length ? validos : cands).map((c,i)=>({c,i,sc:score(c)})).sort((x,y)=> y.sc-x.sc || x.i-y.i);
+  /* Candidato COM unidade do exame é pescado onde estiver na linha. Sem
+     unidade, só o primeiro vale: cair para um número distante é como o T4
+     livre saía 6 de "Protocolo FT4 - 10995348_EN Rev. 06" — o 10995348 era
+     implausível e a busca seguia procurando até achar qualquer coisa. */
+  let nuUsado = false;
   for (const {c} of ranked){
+    /* o critério é NÃO TER unidade escrita, não "unidade que não casa":
+       "75,3 mL/min" não casa com mL/min/1,73m², mas é unidade — e era o
+       resultado certo da TFG, logo depois de um 1,73 m² implausível. */
+    if (!c.unit){
+      if (nuUsado) break;
+      nuUsado = true;
+    }
     let v = c.v, fator = 1;
     for (const [k,f] of Object.entries(conv)){
       if (normUnit(k) === c.unit){
@@ -1179,6 +1207,13 @@ function extractFromLines(lines, sex){
     }
     const hits = matchesIn(t);
 
+    /* parágrafo que cita exames não dá valor a ninguém — nem direto, nem por
+       cabeçalho pendente */
+    if (ehProsa(t, hits)){
+      for (const p of pending.slice()) if (i - p.i > 8) pending.splice(pending.indexOf(p),1);
+      continue;
+    }
+
     /* pendências: cabeçalho do exame numa linha, "RESULTADO:" algumas linhas abaixo.
        O resultado pertence ao cabeçalho mais próximo acima dele. */
     let consumiu = false;
@@ -1206,7 +1241,11 @@ function extractFromLines(lines, sex){
     /* ...e nunca sobre uma linha que fala a língua das faixas de referência:
        "Adultos (> 20 anos)| > 40 mg/dL | > 40 mg/dL | Desejável |" traz a
        unidade certa e virava o resultado do exame pendente. */
-    if (!consumiu && !hits.length && pending.length && !REF_CUT.test(t)){
+    if (!consumiu && !hits.length && pending.length && !REF_CUT.test(t)
+        /* "Nitrogênio Ureico (BUN)..: 14,0 mg/dL" é resultado DELE mesmo, com
+           rótulo e tudo. A unidade batia com a ureia pendente e virava a ureia
+           da pessoa — que no mesmo laudo era 30,0, outra grandeza. */
+        && !/\.{2,}\s*:\s*-?\d/.test(t)){
       for (let k=pending.length-1; k>=0; k--){
         const p = pending[k];
         if (i - p.i > 8 || found[p.id]){ pending.splice(k,1); continue; }

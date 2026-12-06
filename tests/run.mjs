@@ -250,6 +250,56 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2c-bis. prosa do laudo não é resultado ----------
+     Laudos trazem parágrafos que CITAM exames. O leitor achava o nome, pegava
+     o primeiro número plausível da frase e registrava como resultado da
+     pessoa: o triglicerídeo saía 800 de uma recomendação sobre pacientes com
+     mais de 800. Aqui estão as cinco frases reais que causaram isso, e as
+     linhas de resultado vizinhas que têm de continuar valendo. */
+  console.log('\n\x1b[1mParágrafo que cita exame não vira resultado\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const ler = linhas => {
+        const {found} = window.EXAMES.extractFromLines(linhas.map(raw=>({raw})), 'F');
+        return Object.fromEntries(Object.entries(found).map(([k,x]) => [k, x.value]));
+      };
+      return {
+        tg:   ler(['Para pacientes com Triglicerídeos > 800 mg/dL recomenda-se utilizar as metas de Não-HDL Colesterol ao']),
+        pcr:  ler(['Importante: Considerando que a Ferritina aumenta > 5 vezes em pacientes com Proteína C Reativa (PCR) > 80 mg/L do que naqueles com PCR < 10 mg/L, estudos']),
+        ferro:ler(['correção da ferritina com PCR > 5 mg/L e Alfa-1 Glicoproteína (A1G) > 1 g/L (100 mg/dL) aumentou a prevalência de Deficiência de Ferro (DF) em 3% a 7%, mesmo em países']),
+        alb:  ler(['com uma baixa carga de infecção, como nos Estados Unidos, e uma correção de regressão diferente usando PCR e albumina aumentada a prevalência de DF de 7% para 24%']),
+        ft4:  ler(['IM Analyzer, Protocolo FT4 - 10995348_EN Rev. 06, 2020-11.']),
+        /* e os resultados de verdade, que não podem ser vítimas da guarda */
+        bons: ler([
+          'Dosagem de Triglicerídeos ........: 116 mg/dL',
+          'Taxa de Filtração Glomerular Estimada p/ 1,73 m²(eTFG): 75,3 mL/min',
+          'PLAQUETAS: 275,0 milhares/mm3 140 a 400 milhares/mm3',
+          'Insulinemia de Jejum (Basal): 6,1 mcUI/mL',
+          'T4 (Tiroxina) Livre .........: 1,06 ng/dL',
+          'Transaminase Glutâmico-Pirúvica (TGP/ALT): 14 U/L'
+        ]),
+        /* a ureia não pode vir do nitrogênio ureico, que é outra grandeza */
+        bun: ler(['UREIA', 'Nitrogênio Ureico (BUN)..: 14,0 mg/dL', 'Ureia....................: 30,0 mg/dL'])
+      };
+    });
+    igual(r.tg.triglicerideos ?? null, null, 'recomendação sobre "Triglicerídeos > 800" não vira resultado');
+    igual(r.pcr.pcr ?? null, null, 'parágrafo sobre PCR e ferritina não vira PCR');
+    igual(r.ferro.ferro ?? null, null, 'parágrafo sobre deficiência de ferro não vira ferro sérico');
+    igual(r.alb.albumina ?? null, null, 'parágrafo sobre correção por albumina não vira albumina');
+    igual(r.ft4.t4_livre ?? null, null, 'código de protocolo "FT4 - 10995348 Rev. 06" não vira T4 livre');
+
+    igual(r.bons.triglicerideos, 116, 'o triglicerídeo de verdade continua sendo lido');
+    perto(r.bons.tfg, 75.3, 0.01, 'TFG: candidata com unidade que não casa ainda é alcançada');
+    igual(r.bons.plaquetas, 275000, 'plaquetas em "milhares/mm3" são convertidas');
+    perto(r.bons.insulina, 6.1, 0.01, '"Insulinemia de Jejum" é insulina');
+    perto(r.bons.t4_livre, 1.06, 0.001, '"T4 (Tiroxina) Livre": parêntese no meio do nome');
+    igual(r.bons.tgp, 14, 'linha de resultado com três palavras próprias continua valendo');
+    igual(r.bun.ureia, 30, 'ureia vem da ureia, não do nitrogênio ureico (BUN)');
+    await ctx.close();
+  }
+
   /* ---------- 2d. texto por fora: arquivo .txt e texto colado ----------
      Medido em 24 laudos reais, o texto extraído por fora empata com o leitor
      interno. As duas portas existem como saída quando um laudo resiste ao
