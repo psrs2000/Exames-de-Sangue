@@ -536,6 +536,13 @@ const ANALYTES = [
  baixo:'Pode ser normal em pessoas magras e sensíveis à insulina.'},
 
 /* --- renal --- */
+{id:'bun',nome:'Nitrogênio ureico (BUN)',cat:'renal',un:'mg/dL',dec:1,
+ ali:['nitrogenio ureico (bun)','nitrogenio ureico','ureia nitrogenada','bun'],ref:[7,20],
+ conv:{'mmol/l':2.8},
+ simples:'Outra forma de medir a mesma coisa que a ureia — conta só a parte de nitrogênio.',
+ tecnico:'Ureia = BUN × 2,14. Alguns laboratórios reportam os dois no mesmo laudo; confundir um pelo outro subestima a ureia em mais da metade.',
+ alto:'Mesma leitura da ureia: desidratação, dieta rica em proteína, função renal reduzida ou sangramento digestivo.',
+ baixo:'Dieta pobre em proteína, doença hepática ou excesso de líquidos.'},
 {id:'ureia',nome:'Ureia',cat:'renal',un:'mg/dL',dec:0,ali:['ureia','ureia serica'],ref:[15,45],conv:{'mmol/l':6.006},
  simples:'Resíduo da digestão das proteínas, eliminado pelos rins.',
  tecnico:'Sofre influência de dieta proteica, catabolismo, sangramento digestivo e estado de hidratação.',
@@ -697,6 +704,20 @@ const ANALYTES = [
 {id:'fosforo',nome:'Fósforo',cat:'minerais',un:'mg/dL',dec:1,ali:['fosforo','fosfato'],ref:[2.5,4.5],
  simples:'Mineral que trabalha junto com o cálcio nos ossos.',tecnico:'Sobe na doença renal crônica avançada; cai em hiperparatireoidismo e refeeding.',
  alto:'Frequente na doença renal.',baixo:'Falta de vitamina D, alcoolismo, uso de antiácidos.'},
+{id:'cobre',nome:'Cobre sérico',cat:'minerais',un:'µg/dL',dec:1,
+ ali:['dosagem de cobre serico','cobre serico','cobre'],ref:{F:[80,155],M:[70,140]},
+ conv:{'umol/l':6.355,'µmol/l':6.355,'mcmol/l':6.355},
+ simples:'Mineral necessário para formar sangue, ossos e tecido conjuntivo.',
+ tecnico:'Interpretar com a ceruloplasmina: cobre e ceruloplasmina baixos sugerem doença de Wilson; cobre alto acompanha inflamação (é reagente de fase aguda), gestação e uso de estrogênio.',
+ alto:'Costuma refletir inflamação ou uso de estrogênio, não excesso de cobre na dieta.',
+ baixo:'Pode acompanhar má absorção, excesso de zinco suplementado ou, raramente, doença de Wilson.'},
+{id:'vitamina_c',nome:'Vitamina C (ácido ascórbico)',cat:'vitaminas',un:'mg/L',dec:1,
+ ali:['dosagem de vitamina c','vitamina c (acido ascorbico)','acido ascorbico','vitamina c'],
+ ref:[4,20],conv:{'mg/dl':10,'umol/l':0.176,'µmol/l':0.176},
+ simples:'Vitamina da alimentação, ligada à imunidade e à absorção do ferro vegetal.',
+ tecnico:'Reflete ingestão recente, não estoque. Cai no tabagismo, no alcoolismo e em dietas pobres em frutas e vegetais. Níveis muito baixos de forma prolongada levam ao escorbuto.',
+ alto:'Costuma ser suplementação. Em doses altas e crônicas, atenção a cálculo renal de oxalato.',
+ baixo:'Sugere ingestão insuficiente recente de frutas e vegetais.'},
 {id:'zinco',nome:'Zinco',cat:'minerais',un:'µg/dL',dec:0,ali:['zinco'],ref:[70,120],
  simples:'Mineral ligado à imunidade, à pele e ao paladar.',tecnico:'Dosagem sérica reflete mal os estoques; cai em inflamação.',
  alto:'Geralmente por suplementação.',baixo:'Pode afetar imunidade, cicatrização e paladar.'},
@@ -1191,7 +1212,13 @@ function segmentValue(a, seg, soComUnidade){
    resultado fica de fora: rodapé e carimbo, linha de faixa de referência e
    parágrafo de texto. Medido nos laudos reais, sobram cerca de duas por laudo,
    e são exames que o app realmente não conhece. */
-const NAO_E_RESULTADO = /assinatur|liberad|protocolo|^codigo|documento|pagina|pag\.|telefone|cnpj|\bcrm\b|\bcrf|registro|atendiment|convenio|solicitante|unidade|material|metodo|nascim|coleta|cadastro|emissao|amostra|lote|equipament|analyzer|rev\.|www|http/;
+/* O app analisa SANGUE. Linha de exame urinário usa os mesmos nomes em outra
+   escala, e o estrago é silencioso: "Albumina urinária ...: 4,30 μg/mL" era
+   lida como albumina do sangue em g/dL, valor plausível e completamente
+   errado. Mesma história com "Creatinina urinária: 261,2 mg/dL". */
+const EXAME_DE_URINA = /urinari|urinário|\bna urina\b|\bem urina\b|urina de 24|urina 24|amostra isolada de urina/;
+
+const NAO_E_RESULTADO = /assinatur|liberad|protocolo|^codigo|documento|pagina|pag\.|telefone|cnpj|\bcrm\b|\bcrf|registro|atendiment|convenio|solicitante|unidade|material|metodo|nascim|coleta|cadastro|emissao|amostra|lote|equipament|analyzer|rev\.|www|http|sensibilidad|linearidad|erro total|limite de deteccao|limite (inferior|superior) de quantificacao|quantificacao|coeficiente|intervalo de|^otimo|limitrofe|desejavel|^baixo|^alto|^normal|^elevado|^moderado/;
 const FORMA_DE_RESULTADO = /^(.{3,46}?)[\s.]*:\s*<?\s*(-?\d[\d.,]*)\s*([a-zµμ%][\w\/^²³.%]{0,12})/i;
 
 function linhasNaoAproveitadas(lines, found){
@@ -1201,7 +1228,7 @@ function linhasNaoAproveitadas(lines, found){
     const bruto = l.raw != null ? l.raw : l;
     if (usadas.has(bruto)) continue;
     const t = norm(bruto);
-    if (NAO_E_RESULTADO.test(t) || t.search(REF_CUT) >= 0) continue;
+    if (NAO_E_RESULTADO.test(t) || EXAME_DE_URINA.test(t) || t.search(REF_CUT) >= 0) continue;
     const m = FORMA_DE_RESULTADO.exec(bruto);
     if (!m) continue;
     if ((norm(m[1]).match(/[a-z]{4,}/g) || []).length >= PALAVRAS_DE_PROSA) continue;
@@ -1327,9 +1354,9 @@ function extractFromLines(lines, sex){
     }
     const hits = matchesIn(t);
 
-    /* parágrafo que cita exames não dá valor a ninguém — nem direto, nem por
-       cabeçalho pendente */
-    if (ehProsa(t, hits)){
+    /* parágrafo que cita exames, e exame de urina, não dão valor a ninguém —
+       nem direto, nem por cabeçalho pendente */
+    if (EXAME_DE_URINA.test(t) || ehProsa(t, hits)){
       for (const p of pending.slice()) if (i - p.i > 8) pending.splice(pending.indexOf(p),1);
       continue;
     }
@@ -1572,6 +1599,17 @@ const tem = (v, ...ids) => ids.every(id => v[id] != null && isFinite(v[id]));
 const fora = (a, b, tol) => Math.abs(a - b) > Math.abs(b) * tol;
 
 const COERENCIA = [
+  /* Ureia e nitrogênio ureico medem a mesma coisa em escalas diferentes, e
+     alguns laudos trazem os dois lado a lado. Trocar um pelo outro subestima a
+     ureia em mais da metade — foi exatamente o erro que apareceu num laudo
+     real, com ureia lida como 14 quando era 30. */
+  {ids:['ureia','bun'], testa(v){
+    if (!tem(v,'ureia','bun') || v.bun <= 0) return null;
+    const calc = v.bun * 2.14;
+    return fora(calc, v.ureia, 0.15)
+      ? `nitrogênio ureico ${fmt(v.bun,1)} × 2,14 daria ureia de ${fmt(calc,0)} mg/dL, mas o laudo traz ${fmt(v.ureia,0)} mg/dL`
+      : null;
+  }},
   {ids:['hemoglobina','hemacias','hcm'], testa(v){
     if (!tem(v,'hemoglobina','hemacias') || v.hemacias <= 0) return null;
     const calc = v.hemoglobina * 10 / v.hemacias;

@@ -123,6 +123,13 @@ imagem, o extrator externo devolve um arquivo vazio, como o leitor interno.
   originaram** — Castelli ao lado do LDL, De Ritis ao lado das enzimas do fígado, ureia/creatinina
   ao lado da creatinina. Os que viram exame (LDL de Friedewald, TFG, HOMA-IR, não-HDL, saturação
   de transferrina) entram como resultado, marcados como calculados, e não são repetidos.
+- **Cobre sérico, vitamina C e nitrogênio ureico (BUN)**. O BUN mede a mesma coisa que a
+  ureia noutra escala (ureia = BUN × 2,14) e alguns laudos trazem os dois lado a lado —
+  confundir um pelo outro subestima a ureia em mais da metade, e há uma regra de coerência
+  conferindo a conta.
+- **Exames de urina são ignorados de propósito.** Eles usam os mesmos nomes em outra escala:
+  `Albumina urinária: 4,30 μg/mL` era lida como albumina do sangue em g/dL — valor plausível e
+  completamente errado.
 - **Hormônios do eixo reprodutivo**: FSH, LH, estradiol, progesterona, prolactina, DHEA,
   DHEA-S, androstenediona, além de T4 total e anti-tireoglobulina na tireoide.
   Em mulher, FSH, LH, estradiol e progesterona **não recebem faixa fixa**: o laboratório
@@ -299,7 +306,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 235 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 244 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |

@@ -354,6 +354,46 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2c-quinquies. urina não é sangue, e BUN não é ureia ---------- */
+  console.log('\n\x1b[1mCobre, vitamina C, BUN — e o que não é sangue\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await p.evaluate(() => {
+      const ler = ls => {
+        const {found} = window.EXAMES.extractFromLines(ls.map(raw=>({raw})), 'F');
+        return Object.fromEntries(Object.entries(found).map(([k,x]) => [k, x.value]));
+      };
+      const v = ler([
+        'Dosagem de Cobre Sérico ...........: 125,9 mcg/dL',
+        'Dosagem de Vitamina C (Ácido Ascórbico) ...: 9,9 mg/L',
+        'Nitrogênio Ureico (BUN)..: 14,0 mg/dL',
+        'Ureia....................: 30,0 mg/dL',
+        /* urina usa os mesmos nomes em outra escala: não pode virar exame de sangue */
+        'Albumina urinária................: 4,30 μg/mL',
+        'Creatinina urinária..............: 261,2 mg/dL'
+      ]);
+      const coerente = window.EXAMES.checarCoerencia({ureia:30, bun:14}, {sex:'F',age:42});
+      const trocado  = window.EXAMES.checarCoerencia({ureia:14, bun:14}, {sex:'F',age:42});
+      const naoEnt = window.EXAMES.linhasNaoAproveitadas(
+        [{raw:'Albumina urinária................: 4,30 μg/mL'},
+         {raw:'Limite Inferior de Quantificação (LIQ): 6,6 UI/mL'},
+         {raw:'Otimo : < 130 mg/dL'}], {});
+      return {v, coerente: coerente.length, trocado: trocado.map(x=>x.msg), naoEnt: naoEnt.length};
+    });
+    perto(r.v.cobre, 125.9, 0.01, 'cobre sérico lido');
+    perto(r.v.vitamina_c, 9.9, 0.01, 'vitamina C lida');
+    perto(r.v.bun, 14, 0.01, 'nitrogênio ureico lido como ele mesmo');
+    igual(r.v.ureia, 30, 'ureia continua sendo a ureia');
+    igual(r.v.albumina ?? null, null, 'albumina URINÁRIA não vira albumina do sangue');
+    igual(r.v.creatinina ?? null, null, 'creatinina urinária não vira creatinina do sangue');
+    igual(r.coerente, 0, 'ureia 30 com BUN 14 fecha a conta (×2,14) e não gera aviso');
+    ok(r.trocado.some(m => /nitrogênio ureico/i.test(m)),
+       'ureia igual ao BUN é sinalizada como incoerente', r.trocado.join(' | '));
+    igual(r.naoEnt, 0, 'urina, limite de quantificação e meta de lipídio não entram na lista');
+    await ctx.close();
+  }
+
   /* ---------- 2c-ter. o leitor aponta onde ele mesmo falhou ----------
      Conferir quarenta e cinco valores é não usar o app. Mas o leitor sabe
      dizer quais linhas TINHAM forma de resultado e não viraram valor. A lista
@@ -369,9 +409,9 @@ try {
         'Dosagem de Triglicerídeos ........: 116 mg/dL',
         'Dosagem de Colesterol Total...: 190 mg/dL',
         /* exames que o app não conhece: é exatamente o que deve aparecer */
-        'Dosagem de Cobre Sérico ...........: 125,9 mcg/dL',
-        'Dosagem de Vitamina C (Ácido Ascórbico) ...: 9,9 mg/L',
         'Hepatite B - Anticorpos Anti-HBs ....: 1,9 mUI/mL',
+        'Dosagem de Selênio Sérico .......: 95,0 mcg/L',
+        'Dosagem de Manganês ......: 1,2 mcg/L',
         /* ruído que não pode entrar na lista */
         'Assinatura digital avançada: 280754FF27',
         'V.R.: 11,0 a 306,8 ng/mL',
@@ -380,7 +420,7 @@ try {
         'Material : Plasma (Heparina)',
         'Para pacientes com Triglicerídeos > 800 mg/dL recomenda-se utilizar as metas de Não-HDL Colesterol ao',
         /* o mesmo exame repetido em várias páginas conta uma vez */
-        'Dosagem de Cobre Sérico ...........: 125,9 mcg/dL'
+        'Dosagem de Selênio Sérico .......: 95,0 mcg/L'
       ].map(raw => ({raw}));
       const {found} = window.EXAMES.extractFromLines(linhas, 'F');
       const ne = window.EXAMES.linhasNaoAproveitadas(linhas, found);
@@ -388,8 +428,8 @@ try {
     });
     igual(r.lidos, 2, 'os dois exames conhecidos foram lidos');
     igual(r.rotulos.length, 3, 'aponta só as três linhas de exame desconhecido', r.rotulos.join(' | '));
-    ok(r.rotulos.some(x => /Cobre/i.test(x)), 'aponta o cobre, que o app não conhece');
-    ok(r.rotulos.some(x => /Vitamina C/i.test(x)), 'aponta a vitamina C');
+    ok(r.rotulos.some(x => /Selênio/i.test(x)), 'aponta o selênio, que o app não conhece');
+    ok(r.rotulos.some(x => /Anti-HBs/i.test(x)), 'aponta o anti-HBs');
     ok(!r.rotulos.some(x => /Assinatura|Liberado|Material|Pré-Diabetes|V\.R/i.test(x)),
        'não aponta carimbo, rodapé nem faixa de referência', r.rotulos.join(' | '));
     ok(!r.rotulos.some(x => /pacientes/i.test(x)), 'não aponta parágrafo explicativo');
