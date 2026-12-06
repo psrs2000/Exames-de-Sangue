@@ -963,12 +963,21 @@ async function pdfToLines(file, onProgress){
     const page = await doc.getPage(p);
     const items = (await page.getTextContent()).items
       .filter(i=>i.str && i.str.trim())
-      .map(i=>({s:i.str, x:i.transform[4], y:i.transform[5]}))
+      .map(i=>({s:i.str, x:i.transform[4], y:i.transform[5], h:i.height||0}))
       .sort((a,b)=> (b.y-a.y) || (a.x-b.x));
     let cur = null;
     const rows = [];
+    /* A coluna de referência costuma vir em corpo menor e com a linha de base
+       alguns décimos acima da do resultado. Com tolerância fixa de 2,5 ela
+       caía numa linha só dela, ANTES do exame — e a faixa de cada exame ia
+       parar no exame seguinte. Num laudo medido a diferença era 2,55.
+       A tolerância passa a acompanhar o corpo da letra: metade da menor
+       altura envolvida, nunca abaixo de 2,5. O espaçamento entre linhas de
+       verdade é bem maior que isso, então elas continuam separadas. */
     for (const it of items){
-      if (!cur || Math.abs(cur.y - it.y) > 2.5){ cur = {y:it.y, items:[it]}; rows.push(cur); }
+      const alt = Math.min(cur && cur.h ? cur.h : (it.h || 0), it.h || 0);
+      const tol = Math.max(2.5, 0.5 * alt);
+      if (!cur || Math.abs(cur.y - it.y) > tol){ cur = {y:it.y, h:it.h, items:[it]}; rows.push(cur); }
       else cur.items.push(it);
     }
     for (const r of rows){
@@ -1218,6 +1227,16 @@ function extractFromLines(lines, sex){
       const t = clean[i].t;
       if (i > start && /\bresultados?\b\s*:/.test(t)) break;   /* já é o próximo exame */
       if (i > start && /assinado|^_+$/.test(t)) break;
+      /* "Anteriores:" abre a tabela de coletas passadas: o bloco deste exame
+         termina aí. E uma linha com condutor de pontos seguida de número é
+         outro resultado — "Dosagem de Cobre Sérico ....: 94,1 mcg/dL". Sem
+         essas duas fronteiras, um exame que o app NÃO conhece não interrompe
+         o bloco, e a faixa dele era herdada pelo exame de cima: o zinco
+         ficava com 76 a 152, que é a faixa do cobre. */
+      if (i > start && /\banteriores\s*:/.test(t)) break;
+      /* os dois-pontos são obrigatórios: "Tempo do paciente ........ 41,3"
+         é valor do próprio exame, não um exame novo */
+      if (i > start && /\.{3,}\s*:\s*-?\d/.test(t)) break;
       block.push(i === start ? t.slice(t.search(REF_CUT) >= 0 ? t.search(REF_CUT) : 0) : t);
     }
     /* Linhas que citam outro exame não valem como referência deste — e uma linha sem

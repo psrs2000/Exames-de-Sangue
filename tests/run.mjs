@@ -186,6 +186,30 @@ try {
     await ctx.close();
   }
 
+  /* ---------- 2b-bis. faixa numa coluna à direita, em corpo menor ---------- */
+  console.log('\n\x1b[1mLaudo com a referência em coluna à direita\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const r = await lerPdf(p, 'laudo-colunas.pdf');
+    /* A coluna de referência é impressa em corpo menor, e a linha de base dela
+       fica alguns décimos acima da do resultado. Com tolerância fixa, cada
+       faixa virava uma linha só dela ANTES do exame — e ia parar no exame
+       seguinte: as hemácias ficavam com a faixa da hemoglobina, a hemoglobina
+       com a do hematócrito, e assim por diante, ao longo do hemograma todo. */
+    igual(r.labRefs.hemacias,    [3.8, 5.2], 'faixa da coluna à direita fica com o exame certo (hemácias)');
+    igual(r.labRefs.hemoglobina, [12, 16],   'hemoglobina não herda a faixa do hematócrito');
+    igual(r.labRefs.hematocrito, [35, 47],   'hematócrito não herda a faixa do VCM');
+    igual(r.labRefs.vcm,         [80, 100],  'VCM não herda a faixa do HCM');
+    igual(r.labRefs.hcm,         [26, 34],   'HCM não herda a faixa do CHCM');
+    igual(r.labRefs.chcm,        [32, 36],   'CHCM recebe a última faixa do bloco');
+    /* O cobre não está na base do app: a linha dele não casa com sinônimo
+       nenhum e por isso não interrompia o bloco do zinco, que herdava a faixa
+       do cobre (76 a 152) por ela vir marcada com o sexo. */
+    igual(r.labRefs.zinco, [46, 150], 'zinco não herda a faixa do exame seguinte, que o app desconhece');
+    await ctx.close();
+  }
+
   /* ---------- 2c. coagulação e imunologia ---------- */
   console.log('\n\x1b[1mLaudo de coagulação e imunologia (mesmo exame impresso em três escalas)\x1b[0m');
   {
