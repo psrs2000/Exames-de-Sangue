@@ -47,7 +47,10 @@ const perto = (obtido, esperado, tol, titulo) =>
 async function novaPagina(ctx, erros){
   const p = await ctx.newPage();
   p.on('pageerror', e => erros.push('pageerror: ' + e.message));
-  p.on('console', m => { if (m.type() === 'error') erros.push('console: ' + m.text()); });
+  /* o navegador pede ícones por conta própria; a falta deles não quebra nada
+     e não deve derrubar a suíte — qualquer outro erro de console, sim */
+  const soIcone = t => /favicon\.ico|apple-touch-icon/.test(t);
+  p.on('console', m => { if (m.type() === 'error' && !soIcone(m.text())) erros.push('console: ' + m.text()); });
   await p.addInitScript(() => {
     window.PDFJS_SOURCES = [{lib:'/vendor/pdf.min.mjs', worker:'/vendor/pdf.worker.min.mjs'}];
   });
@@ -86,7 +89,34 @@ if (!fs.existsSync(path.join(raiz, 'node_modules', 'pdfjs-dist'))){
   process.exit(2);
 }
 servidor.listen(PORTA);
-const navegador = await chromium.launch();
+
+/* O contêiner costuma trazer um Chromium pronto, mas a build nem sempre é a
+   que esta versão do Playwright espera, e aí ele pede para baixar outro. Em
+   vez disso, a suíte procura o que já está instalado. */
+function chromiumInstalado(){
+  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
+  if (!fs.existsSync(base)) return null;
+  const dirs = fs.readdirSync(base)
+    .filter(d => /^chromium(_headless_shell)?-\d+$/.test(d))
+    .sort((a,b) => parseInt(b.split('-')[1]) - parseInt(a.split('-')[1]));
+  for (const d of dirs)
+    for (const rel of ['chrome-linux64/chrome','chrome-linux/chrome','chrome-linux/headless_shell']){
+      const exe = path.join(base, d, rel);
+      if (fs.existsSync(exe)) return exe;
+    }
+  return null;
+}
+
+async function abrirNavegador(){
+  try { return await chromium.launch(); }
+  catch (e){
+    const exe = chromiumInstalado();
+    if (!exe) throw e;
+    console.log(`\x1b[2m(usando o Chromium do sistema: ${exe})\x1b[0m`);
+    return chromium.launch({executablePath: exe});
+  }
+}
+const navegador = await abrirNavegador();
 const erros = [];
 
 try {
