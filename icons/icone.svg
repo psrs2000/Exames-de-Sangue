@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Analisador de Exames de Sangue</title>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#c42a4d"/><stop offset="1" stop-color="#8b1028"/>
+  </linearGradient></defs>
+  <rect width="512" height="512" rx="96" fill="url(#g)"/>
+  <path d="M256 92 C256 92 356 214 356 296 A100 100 0 0 1 156 296 C156 214 256 92 256 92 Z" fill="#ffffff"/>
+  <polyline points="196,330 231,296 266,312 301,262 336,286" fill="none" stroke="#a51a35" stroke-width="24"
+    stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

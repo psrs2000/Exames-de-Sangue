@@ -21,7 +21,8 @@ const PORTA = 8121;
 /* --- servidor: o app na raiz; /vendor vem da pasta versionada e, se ela faltar,
        do node_modules (assim a suíte roda mesmo sem "npm run vendor") --- */
 const MIME = {'.html':'text/html; charset=utf-8', '.mjs':'text/javascript', '.js':'text/javascript',
-              '.json':'application/json', '.pdf':'application/pdf'};
+              '.json':'application/json', '.pdf':'application/pdf', '.png':'image/png',
+              '.svg':'image/svg+xml', '.webmanifest':'application/manifest+json'};
 const servidor = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
   let alvo = path.join(raiz, url === '/' ? 'index.html' : url);
@@ -1060,6 +1061,94 @@ try {
        baixado ? baixado.suggestedFilename() : 'nenhum download');
     ok(/\d+ medição/.test(await p.locator('#hist-status .alert').innerText()),
        'a tela confirma quantas medições foram para a planilha');
+    await ctx.close();
+  }
+
+  /* ---------- 5h. instalar na tela inicial ----------
+     Ícone que não carrega não dá erro visível: o sistema põe um quadrado cinza
+     ou a inicial do site, e ninguém descobre até instalar. Então aqui se confere
+     que cada arquivo anunciado existe, abre e tem o tamanho que o manifesto diz. */
+  console.log('\n\x1b[1mInstalação: manifesto e ícones\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const man = await p.evaluate(async () => {
+      const el = document.querySelector('link[rel="manifest"]');
+      if (!el) return null;
+      const r = await fetch(el.href);
+      return {ok:r.ok, tipo:r.headers.get('content-type'), href:el.href, dados: r.ok ? await r.json() : null};
+    });
+    ok(man && man.ok, 'o manifesto existe e é servido');
+    ok(/manifest\+json/.test(man.tipo || ''), 'servido como application/manifest+json', man && man.tipo);
+    const d = man.dados;
+    igual([d.name, d.short_name, d.display], ['Analisador de Exames de Sangue', 'Exames', 'standalone'],
+       'nome, nome curto e modo de exibição');
+    /* caminhos relativos: no GitHub Pages o app mora num subcaminho, e um "/" no
+       começo mandaria o atalho para a raiz do domínio, que não é o app */
+    ok([d.start_url, d.scope, ...d.icons.map(i => i.src)].every(u => !u.startsWith('/')),
+       'nenhum caminho do manifesto começa na raiz do domínio');
+
+    /* todo ícone anunciado tem de abrir E ter o tamanho declarado */
+    const medidas = await p.evaluate(async srcs => {
+      const base = document.querySelector('link[rel="manifest"]').href;
+      return Promise.all(srcs.map(src => new Promise(res => {
+        const img = new Image();
+        img.onload  = () => res({src, w:img.naturalWidth, h:img.naturalHeight});
+        img.onerror = () => res({src, erro:true});
+        img.src = new URL(src, base).href;
+      })));
+    }, d.icons.map(i => i.src));
+    for (const i of d.icons){
+      const m = medidas.find(x => x.src === i.src);
+      if (i.sizes === 'any'){ ok(!m.erro, `ícone ${i.src} carrega`); continue; }
+      const [w,h] = i.sizes.split('x').map(Number);
+      ok(!m.erro && m.w === w && m.h === h, `ícone ${i.src} carrega em ${i.sizes}`,
+         m.erro ? 'não carregou' : `${m.w}×${m.h}`);
+    }
+    ok(d.icons.some(i => i.purpose === 'maskable'),
+       'há um ícone mascarável, senão o Android recorta o desenho');
+    /* O Android recorta o ícone mascarável em formas diferentes por aparelho, e só
+       garante o círculo central de 80%. Em vez de conferir as coordenadas do SVG,
+       olhamos o PNG que vai ser instalado: nenhum pixel do DESENHO (o branco da
+       gota) pode cair fora desse círculo. */
+    const vazamento = await p.evaluate(async () => {
+      const img = new Image();
+      await new Promise((ok2, erro) => { img.onload = ok2; img.onerror = erro; img.src = 'icons/mascara-512.png'; });
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const {data} = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      const meio = c.width/2, seguro = c.width*0.4;
+      let fora = 0;
+      for (let y = 0; y < c.height; y++)
+        for (let x = 0; x < c.width; x++){
+          if (Math.hypot(x - meio, y - meio) <= seguro) continue;
+          const i = (y*c.width + x)*4;
+          /* o fundo é vermelho escuro; o desenho é branco */
+          if (data[i] > 200 && data[i+1] > 200 && data[i+2] > 200) fora++;
+        }
+      return fora;
+    });
+    igual(vazamento, 0, 'nenhum pixel do desenho cai fora da zona segura do ícone mascarável');
+
+    /* iOS: não lê manifesto para o ícone da tela inicial, nem aceita data: aqui */
+    const apple = await p.evaluate(async () => {
+      const el = document.querySelector('link[rel="apple-touch-icon"]');
+      if (!el) return null;
+      const r = await fetch(el.href);
+      return {ok:r.ok, href:el.href};
+    });
+    ok(apple && apple.ok, 'o ícone do iPhone existe e é um arquivo, não data:');
+    ok(apple && !apple.href.startsWith('data:'), 'o iOS ignora data: no apple-touch-icon');
+
+    /* e o favicon continua embutido, para o index.html sozinho ter rosto */
+    const fav = await p.evaluate(() => {
+      const els = [...document.querySelectorAll('link[rel="icon"]')];
+      return {n: els.length, embutido: els.every(e => e.getAttribute('href').startsWith('data:'))};
+    });
+    ok(fav.n === 1 && fav.embutido,
+       'o favicon é único e embutido, então funciona com o arquivo aberto do disco',
+       JSON.stringify(fav));
     await ctx.close();
   }
 

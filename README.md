@@ -68,9 +68,31 @@ impede que o GitHub processe a pasta com Jekyll.
 Para ficar fora dos buscadores, o que vale é a `<meta name="robots" content="noindex, nofollow">`
 no próprio HTML: o `robots.txt`, que também está aqui, só é lido na raiz de um domínio.
 
-### No celular
+### Instalar na tela inicial
 
-Abra o endereço no Safari → **Compartilhar → Adicionar à Tela de Início**.
+- **iPhone/iPad:** Safari → **Compartilhar → Adicionar à Tela de Início**. Abre em tela cheia,
+  sem a barra do navegador.
+- **Android:** Chrome → menu **⋮ → Adicionar à tela inicial**.
+- **PC:** Chrome ou Edge → o ícone de instalar na barra de endereço, ou **⋮ → Instalar**. Vira
+  uma janela própria, com ícone na barra de tarefas.
+
+O ícone é uma gota com uma linha de tendência vazada dentro: de longe lê-se a gota, de perto
+aparece o gráfico. Ele vive em `icons/`, gerado de um desenho só por `npm run icones`, que
+renderiza o SVG num Chromium de verdade — o que o navegador mostra é o que vai para o arquivo.
+São quatro saídas porque cada sistema quer uma coisa:
+
+| arquivo | para quê |
+|---|---|
+| `icone-192.png`, `icone-512.png` | o ícone comum, com cantos arredondados |
+| `mascara-512.png` | Android, que recorta o ícone em círculo, squircle ou gota conforme o aparelho; o desenho cabe inteiro no círculo central de 80%, e a suíte confere pixel a pixel |
+| `apple-touch-icon.png` | iOS, que não lê o manifesto e não aceita `data:` aqui |
+| favicon embutido no HTML | para o `index.html` sozinho, aberto do disco, ainda ter rosto |
+
+O `manifest.webmanifest` usa **caminhos relativos**: no GitHub Pages o app mora num subcaminho,
+e um `/` no começo mandaria o atalho para a raiz do domínio.
+
+Ainda **não há service worker**, então o app instalado continua precisando de internet para
+abrir (depois de aberto, a análise é toda local, como sempre).
 
 O histórico do celular é separado do histórico do computador: cada navegador guarda o seu. Para
 levar um para o outro, use *Baixar histórico* e *Importar histórico*.
@@ -321,7 +343,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 278 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 291 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |
