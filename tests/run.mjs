@@ -23,17 +23,36 @@ const PORTA = 8121;
 const MIME = {'.html':'text/html; charset=utf-8', '.mjs':'text/javascript', '.js':'text/javascript',
               '.json':'application/json', '.pdf':'application/pdf', '.png':'image/png',
               '.svg':'image/svg+xml', '.webmanifest':'application/manifest+json'};
+/* Com isto a suíte consegue "publicar uma versão nova" do service worker no meio
+   do teste: basta um byte diferente para o navegador instalar outro worker. */
+let sufixoSw = '';
 const servidor = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
+  if (url === '/sw.js' && sufixoSw){
+    res.writeHead(200, {'Content-Type':'text/javascript', 'Cache-Control':'no-store'});
+    return res.end(fs.readFileSync(path.join(raiz, 'sw.js'), 'utf8') + sufixoSw);
+  }
   let alvo = path.join(raiz, url === '/' ? 'index.html' : url);
   if (url.startsWith('/vendor/') && !fs.existsSync(alvo))
     alvo = path.join(raiz, 'node_modules', 'pdfjs-dist', 'build', url.slice(8));
   if (!alvo.startsWith(raiz) || !fs.existsSync(alvo) || fs.statSync(alvo).isDirectory()){
     res.writeHead(404); return res.end('não encontrado');
   }
-  res.writeHead(200, {'Content-Type': MIME[path.extname(alvo)] || 'application/octet-stream'});
+  /* no-store: sem isto o cache HTTP do Chromium pode responder no lugar do
+     service worker, e um teste de modo offline passaria sem ele ter feito nada */
+  res.writeHead(200, {'Content-Type': MIME[path.extname(alvo)] || 'application/octet-stream',
+                      'Cache-Control': 'no-store'});
   fs.createReadStream(alvo).pipe(res);
 });
+
+/* Desligar a rede com context.setOffline() NÃO alcança o service worker: ele
+   continua buscando no servidor, e o teste passaria achando que leu do cache.
+   A única forma honesta de testar o modo offline é derrubar o servidor. */
+const derrubarServidor = () => new Promise(r => {
+  servidor.closeAllConnections && servidor.closeAllConnections();
+  servidor.close(() => r());
+});
+const levantarServidor = () => new Promise(r => servidor.listen(PORTA, r));
 
 /* --- asserções --- */
 let passou = 0; const falhas = [];
@@ -1149,6 +1168,136 @@ try {
     ok(fav.n === 1 && fav.embutido,
        'o favicon é único e embutido, então funciona com o arquivo aberto do disco',
        JSON.stringify(fav));
+    await ctx.close();
+  }
+
+  /* ---------- 5i. abrir o app com a rede desligada ----------
+     Aqui não se finge nada: a rede do navegador é desligada de verdade e a
+     página é RECARREGADA. Só passa se o service worker tiver guardado a página
+     e o pdf.js — é a diferença entre "instalado" e um atalho que dá erro. */
+  console.log('\n\x1b[1mService worker: abrir com a rede desligada\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    const ativo = await p.evaluate(async () => {
+      const reg = await navigator.serviceWorker.ready;
+      /* a primeira carga ainda não é controlada; esperamos o worker assumir.
+         clients.claim() pode avisar antes de "activated", então esperamos os dois */
+      if (!navigator.serviceWorker.controller)
+        await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, {once:true}));
+      const sw = reg.active;
+      if (sw && sw.state !== 'activated')
+        await new Promise(r => sw.addEventListener('statechange', function v(){
+          if (sw.state === 'activated'){ sw.removeEventListener('statechange', v); r(); }
+        }));
+      return {estado: sw && sw.state, controla: !!navigator.serviceWorker.controller};
+    });
+    igual(ativo, {estado:'activated', controla:true}, 'o service worker instala e assume a página');
+
+    const guardados = await p.evaluate(async () => {
+      const nomes = await caches.keys();
+      const c = await caches.open(nomes.find(n => n.startsWith('exames-')));
+      return {
+        caches: nomes.length,
+        pdfjs: !!(await c.match('./vendor/pdf.min.mjs')),
+        worker: !!(await c.match('./vendor/pdf.worker.min.mjs')),
+        pagina: !!(await c.match('./index.html')),
+        icone: !!(await c.match('./icons/icone-512.png'))
+      };
+    });
+    igual(guardados, {caches:1, pdfjs:true, worker:true, pagina:true, icone:true},
+       'página, pdf.js e ícones ficam guardados, num cache só');
+
+    await p.reload();
+    ok(await p.locator('#pill-offline').isVisible(), 'o app avisa que já abre sem internet');
+
+    /* agora sim: servidor no chão, e recarga */
+    await derrubarServidor();
+    await p.reload();
+    ok(await p.locator('#card-upload').isVisible(),
+       'a página abre inteira com o servidor fora do ar');
+    await lerPdf(p, 'laudo-blocos.pdf');
+    const semRede = await p.evaluate(() => ({...window.EXAMES.state.values}));
+    ok(semRede.glicose > 0 && semRede.colesterol_total > 0,
+       'e lê um PDF, porque o pdf.js também está guardado',
+       `glicose ${semRede.glicose}, colesterol ${semRede.colesterol_total}`);
+    await levantarServidor();
+    await ctx.close();
+  }
+
+  /* ---------- 5j. o cache não pode esconder uma correção ----------
+     Este é o perigo de verdade num programa que lê exame: publicar uma correção
+     de leitura e o navegador continuar servindo a versão com o bug. A regra é
+     rede primeiro para a página — o cache só entra quando a rede falha. Para
+     provar as duas direções, plantamos uma página falsa no cache. */
+  console.log('\n\x1b[1mService worker: o cache não esconde uma correção\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller)
+        await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, {once:true}));
+    });
+    const plantar = () => p.evaluate(async () => {
+      const nome = (await caches.keys()).find(n => n.startsWith('exames-'));
+      const c = await caches.open(nome);
+      /* o data: no ícone evita que esta página de mentira peça /favicon.ico, que
+         com o servidor no chão viraria um erro de console e derrubaria a suíte */
+      const falsa = new Response('<!doctype html><title>x</title><link rel="icon" href="data:,"><body>PAGINA-DO-CACHE</body>',
+        {status:200, headers:{'Content-Type':'text/html; charset=utf-8'}});
+      for (const u of ['./', './index.html']) await c.put(u, falsa.clone());
+    });
+
+    await plantar();
+    await p.reload();
+    ok(!(await p.content()).includes('PAGINA-DO-CACHE'),
+       'com rede, a página vem da rede mesmo havendo cópia guardada');
+    ok(await p.locator('#card-upload').isVisible(), 'e é o app de verdade que aparece');
+
+    /* derrubar o servidor ANTES de plantar: com ele de pé, a gravação em segundo
+       plano do próprio service worker ainda pode estar a caminho e desfaria o plantio */
+    await derrubarServidor();
+    await plantar();
+    await p.reload();
+    ok((await p.content()).includes('PAGINA-DO-CACHE'),
+       'sem servidor, aí sim o cache responde');
+    await levantarServidor();
+    await ctx.close();
+  }
+
+  /* ---------- 5k. versão nova não fica presa atrás da aba aberta ----------
+     Um service worker novo só assume quando TODAS as abas antigas fecham. Num app
+     que a pessoa deixa aberto no celular, isso pode levar dias — e ela seguiria
+     com a versão velha sem saber. Por isso o app avisa e deixa ela decidir. */
+  console.log('\n\x1b[1mService worker: versão nova avisa em vez de esperar\x1b[0m');
+  {
+    const ctx = await navegador.newContext();
+    const p = await novaPagina(ctx, erros);
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      if (!navigator.serviceWorker.controller)
+        await new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, {once:true}));
+    });
+    ok(await p.locator('#aviso-versao').isHidden(),
+       'na primeira instalação não há o que avisar');
+
+    sufixoSw = '\n/* versão nova publicada durante o teste */\n';
+    await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+    await p.waitForSelector('#aviso-versao:not(.hidden)', {timeout: 15000});
+    ok(true, 'ao sair uma versão nova, o app avisa');
+
+    await p.click('#btn-atualizar');
+    await p.waitForFunction(() => document.querySelector('#aviso-versao').classList.contains('hidden'),
+      null, {timeout: 15000});
+    ok(await p.locator('#card-upload').isVisible(), 'depois de atualizar, o app recarrega inteiro');
+    const assumiu = await p.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      return {controla: !!navigator.serviceWorker.controller, esperando: !!r.waiting};
+    });
+    igual(assumiu, {controla:true, esperando:false},
+       'a versão nova assumiu e não ficou nenhuma esperando');
+    sufixoSw = '';
     await ctx.close();
   }
 

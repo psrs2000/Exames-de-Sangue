@@ -250,6 +250,11 @@ details.recolhivel>summary .conta{margin-left:auto;font-size:.75rem;font-weight:
   <span class="pill">📄 Leitura automática do PDF</span>
   <span class="pill">🔀 Linguagem simples ou técnica</span>
   <span class="pill">⚕️ Não substitui consulta médica</span>
+  <span class="pill hidden" id="pill-offline">⚡ Abre sem internet</span>
+</div>
+<div id="aviso-versao" class="alert info noprint hidden" role="status" style="margin:0 0 14px">
+  Saiu uma versão nova do app.
+  <button type="button" class="btn" id="btn-atualizar" style="margin-left:8px">Atualizar agora</button>
 </div>
 
 <section class="card noprint" id="card-upload">
@@ -3803,13 +3808,65 @@ $('#sex').addEventListener('change', () => { atualizarFaixasDoLab(); renderValue
   }catch(e){ /* navegador sem IndexedDB: o app segue funcionando sem histórico */ }
 })();
 
+/* ---------- 11. Abrir sem internet --------------------------------------
+   O service worker guarda a página e o pdf.js. Nada disso vale com o arquivo
+   aberto do disco (file:), e nenhum erro daqui pode atrapalhar o app: sem ele,
+   tudo funciona igual, só que precisando de rede para abrir. */
+async function prepararOffline(){
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return null;
+  try {
+    const reg = await navigator.serviceWorker.register('./sw.js', {scope:'./'});
+    const marcarPronto = () => {
+      if (navigator.serviceWorker.controller) $('#pill-offline').classList.remove('hidden');
+    };
+    marcarPronto();
+
+    /* Uma versão nova só assume quando as abas antigas fecham. Num app que a
+       pessoa deixa aberto, isso pode levar dias — então ela decide na hora. */
+    const oferecer = sw => {
+      if (!sw || !navigator.serviceWorker.controller) return;   /* 1ª instalação não é "atualização" */
+      $('#aviso-versao').classList.remove('hidden');
+      $('#btn-atualizar').onclick = () => {
+        $('#btn-atualizar').disabled = true;
+        sw.postMessage('assumir-agora');
+      };
+    };
+    if (reg.waiting) oferecer(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const novo = reg.installing;
+      novo && novo.addEventListener('statechange', () => {
+        if (novo.state === 'installed') oferecer(novo);
+      });
+    });
+    /* A troca de controlador acontece duas vezes por motivos diferentes: na
+       primeira instalação, quando não há nada a recarregar, e depois de um
+       "Atualizar agora", quando há. Confundir as duas custou um bug: marcar a
+       primeira como "já recarreguei" fazia a segunda ser ignorada em silêncio. */
+    let recarregando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      marcarPronto();
+      if (recarregando || $('#aviso-versao').classList.contains('hidden')) return;
+      recarregando = true;
+      location.reload();
+    });
+    /* procura versão nova a cada abertura e a cada volta para a aba */
+    const procurar = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) procurar(); });
+    return reg;
+  } catch (e){
+    console.warn('sem modo offline:', e);
+    return null;
+  }
+}
+window.addEventListener('load', prepararOffline);
+
 /* ganchos para testes automatizados e para auto-hospedagem do pdf.js */
 window.EXAMES = {ANALYTES, byId, extractFromLines, pdfToLines, classify, computeDerived,
                  findPatterns, sugerirExames, prioridadeDe, analyze, state, handleFile,
                  cleanLine, segmentValue, labRangeFrom, linhasNaoAproveitadas, extrairDataColeta, extrairPerfil, analisarLinhas, textoEmLinhas, checarCoerencia, salvarNoHistorico,
                  carregarHistorico, baixarHistorico, importarHistorico, calcularEvolucao,
                  linhasPlanilha, paraCSV, CSV_COLUNAS,
-                 analisarSerie, montarSeries, rcvDe, regressao};
+                 analisarSerie, montarSeries, rcvDe, regressao, prepararOffline};
 </script>
 </body>
 </html>

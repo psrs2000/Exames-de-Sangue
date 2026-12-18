@@ -91,8 +91,34 @@ São quatro saídas porque cada sistema quer uma coisa:
 O `manifest.webmanifest` usa **caminhos relativos**: no GitHub Pages o app mora num subcaminho,
 e um `/` no começo mandaria o atalho para a raiz do domínio.
 
-Ainda **não há service worker**, então o app instalado continua precisando de internet para
-abrir (depois de aberto, a análise é toda local, como sempre).
+### Abrir sem internet
+
+O `sw.js` guarda a página, o pdf.js e os ícones, então o app instalado **abre sem rede**. A
+análise sempre foi local; o que ainda dependia da internet era baixar a própria página.
+
+O perigo de um cache num programa que lê exame é servir uma versão velha calada: sai uma
+correção de leitura e o navegador segue mostrando a versão com o bug. Por isso a regra **não** é
+"cache primeiro":
+
+- a **página** vem da rede primeiro sempre que há rede, com 4 segundos de paciência e
+  revalidação (`cache: 'no-cache'`, que no GitHub Pages evita aceitar a cópia de até 10 minutos
+  do cache HTTP); o cache só entra quando a rede falha ou demora demais;
+- os **arquivos fixos** (pdf.js, ícones) saem do cache na hora e são rebaixados em segundo
+  plano, então se curam sozinhos na visita seguinte;
+- ao trocar a versão do pdf.js ou os ícones, troque `VERSAO` no `sw.js`: isso descarta o cache
+  inteiro.
+
+Uma versão nova de service worker só assume quando todas as abas antigas fecham — num app que
+se deixa aberto no celular, isso pode levar dias. Então o app **avisa** e oferece *Atualizar
+agora*.
+
+Dois cuidados que a suíte aprendeu na marra:
+
+1. `context.setOffline(true)` do Playwright **não alcança o service worker**: ele continua
+   buscando no servidor, e o teste de modo offline passava sem o worker ter feito nada. A única
+   forma honesta de testar é **derrubar o servidor** — é o que a suíte faz.
+2. O cache HTTP do próprio Chromium também responde com a rede desligada, então o servidor de
+   teste manda `Cache-Control: no-store`.
 
 O histórico do celular é separado do histórico do computador: cada navegador guarda o seu. Para
 levar um para o outro, use *Baixar histórico* e *Importar histórico*.
@@ -343,7 +369,7 @@ npx playwright install chromium   # só na primeira vez
 npm test
 ```
 
-A suíte roda o app de verdade num Chromium headless e confere 291 comportamentos. Ela existe
+A suíte roda o app de verdade num Chromium headless e confere 303 comportamentos. Ela existe
 principalmente para **não deixar o app viciar num único laudo e num único paciente**:
 
 | Fixture | O que protege |
